@@ -29,11 +29,51 @@ This blueprint guides you in creating an investor-ready architecture diagram sho
 - Background: White
 - Grid: Enabled for alignment
 
-**Color Scheme for Responsibilities:**
-- 🟢 **Platform-provided**: `#4CAF50` (Green)
-- 🟡 **Shared responsibility**: `#FF9800` (Orange) 
-- 🔴 **You implement**: `#2196F3` (Blue)
-- ⚫ **Container boundaries**: `#757575` (Gray)
+**LucidChart Style Configuration:**
+
+Set up these styles first for consistent application:
+
+**Primary** (Platform-provided):
+- Border color: `#4CAF50` (green)
+- Fill color: `#E8F5E8` (very light green) 
+- Border style: Solid, 2px width
+- Text color: `#253D6E` (company blue)
+
+**Secondary** (Shared responsibility):
+- Border color: `#FF9800` (orange)
+- Fill color: `#FFF3E0` (very light orange)
+- Border style: Solid, 2px width  
+- Text color: `#253D6E` (company blue)
+
+**Accent** (You implement):
+- Border color: `#2196F3` (blue)
+- Fill color: `#E3F2FD` (very light blue)
+- Border style: Solid, 2px width
+- Text color: `#253D6E` (company blue)
+
+**Highlight** (Container boundaries):
+- Border color: `#757575` (gray)
+- Fill color: `#FAFAFA` (very light gray)
+- Border style: Dashed, 3px width
+- Text color: `#424242` (dark gray)
+
+**Success** (External users - clients):
+- Border color: `#607D8B` (blue-gray)
+- Fill color: `#ECEFF1` (very light blue-gray)
+- Border style: Solid, 2px width
+- Text color: `#253D6E` (company blue)
+
+**Error** (External services - BaaS/TRaaS):
+- Border color: `#9E9E9E` (medium gray)
+- Fill color: `#F5F5F5` (light gray)
+- Border style: Dotted, 2px width
+- Text color: `#253D6E` (company blue)
+
+**Default** (Connection labels/annotations):
+- Border color: None
+- Fill color: `#FFFFFF` (white)
+- Border style: None
+- Text color: `#253D6E` (company blue)
 
 ### **Step 2: Create Container Hierarchy (Background to Foreground)**
 
@@ -41,95 +81,99 @@ This blueprint guides you in creating an investor-ready architecture diagram sho
 - **Shape**: Large rounded rectangle
 - **Label**: "Edge Security Layer"
 - **Position**: Spans entire left side
-- **Style**: Dotted border, light gray fill
+- **Style**: Apply **Highlight** style (container boundaries)
 
 #### **Level 2: VPC Container (Inside Edge)**
 - **Shape**: Large rounded rectangle  
 - **Label**: "Virtual Private Cloud (Multi-AZ)"
 - **Position**: Inside Edge container, spans 70% of canvas
-- **Style**: Solid border, very light blue fill
+- **Style**: Apply **Highlight** style (container boundaries)
 
 #### **Level 3: Subnet Containers (Inside VPC)**
 Create three containers side-by-side:
 
 **A. Public Subnets (Left)**
 - **Label**: "Public Subnets (Multi-AZ)"
-- **Style**: Light green fill
+- **Style**: Apply **Highlight** style (container boundaries)
 - **Contains**: Load balancers, NAT gateways
 
 **B. Private App Subnets (Center)**
 - **Label**: "Private App Subnets (Multi-AZ)" 
-- **Style**: Light orange fill
+- **Style**: Apply **Highlight** style (container boundaries)
 - **Contains**: API Gateway, App servers, Cache, Queues
 
 **C. Private Data Subnets (Right)**
 - **Label**: "Private Data Subnets (Multi-AZ)"
-- **Style**: Light red fill
+- **Style**: Apply **Highlight** style (container boundaries)
 - **Contains**: Databases, Object storage, Backups
 
 ### **Step 3: Add Individual Services**
 
 #### **Edge Security Layer (Far Left)**
 ```
-[Mobile/Web Clients] (External - gray)
+[Mobile/Web Clients] → Apply **Success** style (external users)
          ↓
-[Global CDN] (🟢 Platform - green)
+[Global CDN] → Apply **Primary** style (Platform-provided)
          ↓ 
-[Web App Firewall] (🟡 Shared - orange)
+[Web App Firewall] → Apply **Secondary** style (Shared)
          ↓
-[Edge Auth Gateway] (🔴 You implement - blue)
+[Edge Auth Gateway] → Apply **Accent** style (You implement)
 ```
 
 #### **Public Subnets**
 ```
-[Application Load Balancer] (🟢 Platform - green)
-[NAT Gateways Multi-AZ] (🟢 Platform - green)
+[Application Load Balancer] → Apply **Primary** style (Platform-provided)
+[NAT Gateways Multi-AZ] → Apply **Primary** style (Platform-provided)
 ```
 
 #### **Private App Subnets (Main Application Layer)**
 ```
-[API Gateway with Auth] (🟡 Shared - orange)
+[API Gateway with Auth] → Apply **Secondary** style (Shared)
+[Webhook Gateway] → Apply **Accent** style (You implement)
          ↓
-[Auto Scaling App Servers] (🟢 Platform - green)
+[Auto Scaling App Servers] → Apply **Primary** style (Platform-provided)
          ↓
-[Distributed Cache] (🟢 Platform - green)
-[Message Queue with DLQ] (🔴 You implement - blue)  
-[Job Scheduler] (🟢 Platform - green)
+[Distributed Cache] → Apply **Primary** style (Platform-provided)
+[Message Queue with DLQ] → Apply **Accent** style (You implement)
+[Job Scheduler] → Apply **Primary** style (Platform-provided)
 ```
 
 #### **Private Data Subnets**
 ```
-[Primary DB Multi-AZ] (🟢 Platform - green)
-[Read Replica Cross-Region] (🟢 Platform - green)
-[Object Storage with Lifecycle] (🟡 Shared - orange)
-[Automated Backup] (🟢 Platform - green)
-[Search Engine Cluster] (🔴 You implement - blue)
+[Primary DB Multi-AZ] → Apply **Primary** style (Platform-provided)
+[Read Replica Cross-Region] → Apply **Primary** style (Platform-provided)
+[Object Storage with Lifecycle] → Apply **Secondary** style (Shared)
+[Automated Backup] → Apply **Primary** style (Platform-provided)
+[Search Engine Cluster] → Apply **Accent** style (You implement)
 ```
 
 ### **Step 4: Add Shared Services (Bottom Center)**
-Create a separate container:
+Create a separate container with **Highlight** style (container boundaries):
 ```
-[Central Identity Provider] (🔴 You implement - blue)
-[Secrets Management] (🟢 Platform - green)
-[Key Management Service] (🔴 You implement - blue)
-[Centralized Monitoring] (🟢 Platform - green)
-[Centralized Logging] (🟢 Platform - green)
-[Role-Based Access Control] (🔴 You implement - blue)
+[Central Identity Provider] → Apply **Accent** style (You implement)
+[Secrets Management] → Apply **Primary** style (Platform-provided)
+[Key Management Service] → Apply **Accent** style (You implement)
+[Centralized Monitoring] → Apply **Primary** style (Platform-provided)
+[Centralized Logging] → Apply **Primary** style (Platform-provided)
+[Role-Based Access Control] → Apply **Accent** style (You implement)
 ```
 
 ### **Step 5: Add DevOps Pipeline (Bottom)**
-Create a horizontal flow:
+Create a horizontal flow container with **Highlight** style (container boundaries):
 ```
-[CI/CD Pipeline] → [Infrastructure as Code] → [Automated Testing] → [Blue-Green Deploy] → [Preview Environments]
+[CI/CD Pipeline] → Apply **Primary** style (Platform-provided)
+[Infrastructure as Code] → Apply **Primary** style (Platform-provided)
+[Automated Testing] → Apply **Accent** style (You implement)
+[Blue-Green Deploy] → Apply **Primary** style (Platform-provided)
+[Preview Environments] → Apply **Primary** style (Platform-provided)
 ```
-**Colors**: All 🟢 Platform (green) except Testing (🔴 You implement - blue)
 
 ### **Step 6: Add External Integration (Right Side)**
 ```
-[Egress Gateway] (🟡 Shared - orange)
+[Egress Gateway] → Apply **Secondary** style (Shared)
          ↓
-[Banking-as-a-Service] (External - gray)
-[Tax-Reporting-as-a-Service] (External - gray)
+[Banking-as-a-Service] → Apply **Error** style (External services)
+[Tax-Reporting-as-a-Service] → Apply **Error** style (External services)
 ```
 
 ### **Step 7: Add Connection Lines**
@@ -137,6 +181,17 @@ Create a horizontal flow:
 #### **Primary User Flow (Thick arrows)**
 ```
 Clients → CDN → WAF → Edge Auth → Load Balancer → API Gateway → App Servers → Database
+```
+
+#### **Webhook Ingress Flow (Medium arrows)**
+```
+External Partners → WAF → Webhook Gateway → App Servers → Database
+```
+
+#### **Bidirectional Partner Integration (Orange arrows)**
+```
+App Servers ←→ NAT Gateway ←→ External Partners (BaaS/TRaaS)
+External Partners → Webhook Gateway (for callbacks/notifications)
 ```
 
 #### **Authentication Flow (Dotted lines)**
@@ -168,17 +223,24 @@ Object Storage → Backup Service
 #### **Monitoring (Green lines)**
 ```
 All major services → Monitoring Service
+API Gateway → Monitoring Service
+Webhook Gateway → Monitoring Service  
+App Servers → Monitoring Service
+Database → Monitoring Service
 All major services → Logging Service
 ```
 
 ### **Step 8: Add Legend & Annotations**
 
 **Legend (Top-right corner):**
+Create small sample boxes with each style applied:
 ```
-🟢 Platform-Provided (Platform.sh handles)
-🟡 Shared Responsibility (Platform.sh + You)  
-🔴 You Implement (Your code/config)
-⚫ External Services/Users
+[Platform-Provided] → Apply **Primary** style
+[Shared Responsibility] → Apply **Secondary** style  
+[You Implement] → Apply **Accent** style
+[External Users] → Apply **Success** style
+[External Services] → Apply **Error** style
+[Container Boundaries] → Apply **Highlight** style
 ```
 
 **Key Annotations:**

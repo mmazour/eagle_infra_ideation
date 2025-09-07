@@ -20,6 +20,7 @@ architecture-beta
     %% =============== Private App Subnets (Multi-AZ) =================
     group privateapp(cloud)[Private App Subnets Multi-AZ] in vpc
     service apigw(server)[API Gateway with Auth] in privateapp
+    service webhook(server)[Webhook Gateway for Partner Callbacks] in privateapp
     service appservers(server)[Auto Scaling App Servers] in privateapp
     service cache(server)[Distributed Cache Cluster] in privateapp
     service queue(server)[Message Queue with DLQ] in privateapp
@@ -85,9 +86,16 @@ architecture-beta
     egress:R -- L:baas
     egress:L -- R:traas
     
+    %% =============== Webhook Ingress for Partner Callbacks =================
+    waf:R -- L:webhook
+    webhook:B -- T:appservers
+    baas:B -- T:webhook
+    traas:B -- T:webhook
+    
     %% =============== Monitoring and Observability =================
     alb:R -- L:monitoring
     apigw:R -- L:monitoring
+    webhook:R -- L:monitoring
     appservers:R -- L:monitoring
     dbprimary:R -- L:monitoring
     

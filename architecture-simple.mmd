@@ -1,0 +1,56 @@
+---
+title: Eagle Bank Architecture - Simplified Preview
+---
+architecture-beta
+    %% =============== Edge Security =================
+    group edge(cloud)[Edge Security]
+    service waf(server)[Web Application Firewall] in edge
+    
+    %% =============== Virtual Private Cloud =================
+    group vpc(cloud)[Virtual Private Cloud] in edge
+    service igw(server)[Internet Gateway] in vpc
+    
+    %% =============== Public Network =================
+    group publicnet(cloud)[Public Network] in vpc
+    service natgw(server)[NAT Gateway] in publicnet
+    service bastion(server)[Bastion Host] in publicnet
+    
+    %% =============== Private Network =================
+    group privatenet(cloud)[Private Network] in vpc
+    service api(server)[API Service] in privatenet
+    service webhook(server)[Webhook Gateway] in privatenet
+    service backend(server)[Backend Service] in privatenet
+    service database(database)[Database] in privatenet
+    service event(server)[Event Service Kafka] in privatenet
+    service monitoring(server)[Monitoring Service] in privatenet
+    
+    %% =============== External Services =================
+    service baas(server)[Banking-as-a-Service] 
+    service traas(server)[Tax-Reporting-as-a-Service]
+    
+    %% =============== Core User Flow =================
+    waf:B -- T:igw
+    igw:B -- T:bastion
+    bastion:B -- T:natgw
+    natgw:B -- T:api
+    api:B -- T:backend
+    backend:B -- T:database
+    backend:R -- L:event
+    
+    %% =============== Webhook Ingress Flow =================
+    waf:R -- L:webhook
+    webhook:B -- T:backend
+    
+    %% =============== External Partner Integration =================
+    backend:R -- L:natgw
+    natgw:R -- L:baas
+    natgw:L -- R:traas
+    baas:B -- T:webhook
+    traas:B -- T:webhook
+    
+    %% =============== Monitoring Connections =================
+    api:R -- L:monitoring
+    webhook:R -- L:monitoring
+    backend:T -- B:monitoring
+    database:R -- L:monitoring
+    event:T -- B:monitoring
