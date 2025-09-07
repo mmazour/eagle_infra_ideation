@@ -2,42 +2,36 @@
 title: Eagle Bank Architecture
 ---
 architecture-beta
-    %% =============== Legend =================
-    group legend(cloud)[Legend]
-    service leg1(server)[Provided by Platform PaaS] in legend
-    service leg2(server)[Shared partial] in legend
-    service leg3(server)[You implement] in legend
-
-    %% =============== Edge and Access =================
+    %% =============== Edge and Access (Outermost Boundary) =================
     group edge(cloud)[Edge and Access]
     service clients(server)[Clients Mobile Web] in edge
     service cdn(server)[CDN TLS Basic DDoS Platform] in edge
     service waf(server)[WAF rules Shared] in edge
-    service apigw(server)[API Gateway Ingress Shared auth wiring] in edge
     service idp(server)[OIDC Identity Provider You implement external app auth] in edge
-
-    %% =============== Virtual Network =================
-    group net(cloud)[Virtual Network multizone]
-    service pubnet(server)[Public edge subnets Platform ingress only] in net
-    service privatenet(server)[Private app subnets Platform] in net
-    service datanet(database)[Private data subnets Platform] in net
+    
+    %% =============== Virtual Network (Inside Edge) =================
+    group net(cloud)[Virtual Network multizone] in edge
     service egress(server)[Egress controls allowlists logging Shared] in net
     service partnerlink(server)[Private partner links You implement] in net
+    
+    %% =============== Public Subnet (Inside Virtual Network) =================
+    group pubnet(cloud)[Public Subnet] in net
+    service apigw(server)[API Gateway Ingress Shared auth wiring] in pubnet
+    
+    %% =============== Private Subnet (Inside Virtual Network) =================
+    group privatenet(cloud)[Private App Subnet] in net
+    service runtimes(server)[App runtimes containers functions Platform] in privatenet
+    service cron(server)[Scheduled jobs cron Platform] in privatenet
+    service queue(server)[Message queue event bus You implement] in privatenet
+    service cache(server)[Inmemory cache KV Platform] in privatenet
+    
+    %% =============== Data Subnet (Inside Virtual Network) =================
+    group datanet(cloud)[Data Subnet] in net
+    service rdbms(database)[Managed PostgreSQL HA PITR Platform] in datanet
+    service obj(disk)[Object storage for logs backups Shared] in datanet
+    service search(server)[Search analytics You implement] in datanet
 
-    %% =============== App   Compute Tier =================
-    group app(server)[App Compute]
-    service runtimes(server)[App runtimes containers functions Platform] in app
-    service cron(server)[Scheduled jobs cron Platform] in app
-    service queue(server)[Message queue event bus You implement] in app
-    service cache(server)[Inmemory cache KV Platform] in app
-
-    %% =============== Data Tier =================
-    group data(database)[Data Tier]
-    service rdbms(database)[Managed PostgreSQL HA PITR Platform] in data
-    service obj(disk)[Object storage for logs backups Shared] in data
-    service search(server)[Search analytics You implement] in data
-
-    %% =============== Ops   Security   Observability =================
+    %% =============== Ops Security Observability (Cross-Cutting Services) =================
     group ops(server)[Ops Security Observability]
     service secrets(server)[Secrets management Platform] in ops
     service kms(server)[Key mgmt HSM CMK You implement] in ops
@@ -76,10 +70,4 @@ architecture-beta
     rdbms:T -- B:secrets
     secrets:R -- L:kms
 
-    %% Network containment
-    cdn:B -- T:pubnet
-    apigw:B -- T:pubnet
-    runtimes:B -- T:privatenet
-    cache:B -- T:privatenet
-    rdbms:B -- T:datanet
-    obj:B -- T:datanet
+    %% Network containment - REMOVED since subnets are now proper nested groups

@@ -1,0 +1,102 @@
+---
+title: Eagle Bank Architecture - AWS Well-Architected Compliant
+---
+architecture-beta
+    %% =============== Edge Security & CDN =================
+    group edge(cloud)[Edge Security Layer]
+    service clients(server)[Mobile and Web Clients] in edge
+    service cdn(server)[Global CDN with DDoS Protection] in edge
+    service waf(server)[Web Application Firewall] in edge
+    service edgeauth(server)[Edge Authentication Gateway] in edge
+
+    %% =============== Multi-AZ Virtual Private Cloud =================
+    group vpc(cloud)[Virtual Private Cloud Multi-AZ] in edge
+    
+    %% =============== Public Subnets (Multi-AZ) =================
+    group publicaz(cloud)[Public Subnets Multi-AZ] in vpc
+    service alb(server)[Application Load Balancer] in publicaz
+    service natgw(server)[NAT Gateways Multi-AZ] in publicaz
+    
+    %% =============== Private App Subnets (Multi-AZ) =================
+    group privateapp(cloud)[Private App Subnets Multi-AZ] in vpc
+    service apigw(server)[API Gateway with Auth] in privateapp
+    service appservers(server)[Auto Scaling App Servers] in privateapp
+    service cache(server)[Distributed Cache Cluster] in privateapp
+    service queue(server)[Message Queue with DLQ] in privateapp
+    service scheduler(server)[Job Scheduler Service] in privateapp
+    
+    %% =============== Private Data Subnets (Multi-AZ) =================
+    group privatedata(cloud)[Private Data Subnets Multi-AZ] in vpc
+    service dbprimary(database)[Primary Database Multi-AZ] in privatedata
+    service dbreplica(database)[Read Replica Cross-Region] in privatedata
+    service objectstore(disk)[Object Storage with Lifecycle] in privatedata
+    service backup(disk)[Automated Backup Service] in privatedata
+    service search(server)[Search Engine Cluster] in privatedata
+    
+    %% =============== Shared Services Layer =================
+    group sharedservices(server)[Shared Services Layer] in vpc
+    service identity(server)[Central Identity Provider] in sharedservices
+    service secrets(server)[Secrets Management Service] in sharedservices
+    service kms(server)[Key Management Service] in sharedservices
+    service monitoring(server)[Centralized Monitoring] in sharedservices
+    service logging(server)[Centralized Logging] in sharedservices
+    service rbac(server)[Role-Based Access Control] in sharedservices
+    
+    %% =============== DevOps and Automation =================
+    group devops(server)[DevOps and Automation]
+    service cicd(server)[CI/CD Pipeline] in devops
+    service iac(server)[Infrastructure as Code] in devops
+    service testing(server)[Automated Testing] in devops
+    service preview(server)[Preview Environments] in devops
+    service deployment(server)[Blue-Green Deployment] in devops
+    
+    %% =============== External Integration Zone =================
+    group external(cloud)[External Integration Zone] in vpc
+    service egress(server)[Egress Gateway with Allowlists] in external  
+    service baas(server)[Banking-as-a-Service Partner] in external
+    service traas(server)[Tax-Reporting-as-a-Service] in external
+    
+    %% =============== Core User Flow =================
+    clients:B -- T:cdn
+    cdn:B -- T:waf
+    waf:B -- T:edgeauth
+    edgeauth:B -- T:alb
+    alb:B -- T:apigw
+    apigw:B -- T:appservers
+    
+    %% =============== Data Flow =================
+    appservers:B -- T:dbprimary
+    appservers:R -- L:cache
+    appservers:L -- R:queue
+    scheduler:R -- L:queue
+    
+    %% =============== Authentication and Authorization =================
+    edgeauth:R -- L:identity
+    apigw:R -- L:identity
+    appservers:T -- B:rbac
+    
+    %% =============== Secrets and Security =================
+    appservers:T -- B:secrets
+    identity:T -- B:secrets
+    secrets:R -- L:kms
+    
+    %% =============== External Partners (Controlled) =================
+    appservers:B -- T:egress
+    egress:R -- L:baas
+    egress:L -- R:traas
+    
+    %% =============== Monitoring and Observability =================
+    alb:R -- L:monitoring
+    apigw:R -- L:monitoring
+    appservers:R -- L:monitoring
+    dbprimary:R -- L:monitoring
+    
+    %% =============== Data Replication and Backup =================
+    dbprimary:R -- L:dbreplica
+    dbprimary:B -- T:backup
+    objectstore:B -- T:backup
+    
+    %% =============== DevOps Integration =================
+    cicd:B -- T:preview
+    cicd:R -- L:deployment
+    deployment:B -- T:appservers
