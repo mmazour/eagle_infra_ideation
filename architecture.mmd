@@ -1,0 +1,82 @@
+architecture-beta
+    %% =============== Legend =================
+    group legend(clipboard)[Legend]
+    service leg1(check-circle)[🟢 Provided by Platform PaaS] in legend
+    service leg2(alert-circle)[🟡 Shared / partial] in legend
+    service leg3(construction)[🟠 You implement] in legend
+
+    %% =============== Edge & Access =================
+    group edge(cloud)[Edge & Access]
+    service clients(users)[Clients (Mobile/Web)] in edge
+    service cdn(shield)[CDN + TLS + Basic DDoS — 🟢] in edge
+    service waf(firewall)[WAF rules — 🟡] in edge
+    service apigw(gateway)[API Gateway / Ingress — 🟡 auth wiring] in edge
+    service idp(lock)[OIDC Identity Provider — 🟠 (external / app auth)] in edge
+
+    %% =============== Virtual Network =================
+    group net(network)[Virtual Network (multi-zone)]
+    service pubnet(globe)[Public edge subnets — 🟢 (ingress only)] in net
+    service privatenet(server)[Private app subnets — 🟢] in net
+    service datanet(database)[Private data subnets — 🟢] in net
+    service egress(outbox)[Egress controls (allow-lists, logging) — 🟡] in net
+    service partnerlink(link)[Private partner links — 🟠] in net
+
+    %% =============== App / Compute Tier =================
+    group app(cpu)[App / Compute]
+    service runtimes(container)[App runtimes (containers/functions) — 🟢] in app
+    service cron(clock)[Scheduled jobs / cron — 🟢] in app
+    service queue(queue)[Message queue / event bus — 🟠] in app
+    service cache(memory)[In-memory cache (KV) — 🟢] in app
+
+    %% =============== Data Tier =================
+    group data(database)[Data Tier]
+    service rdbms(database)[Managed PostgreSQL (HA, PITR) — 🟢] in data
+    service obj(storage)[Object storage for logs/backups — 🟡] in data
+    service search(search)[Search / analytics — 🟠] in data
+
+    %% =============== Ops / Security / Observability =================
+    group ops(settings)[Ops, Security, Observability]
+    service secrets(key)[Secrets management — 🟢] in ops
+    service kms(key-square)[Key mgmt / HSM (CMK) — 🟠] in ops
+    service rbac(users)[App RBAC & policy in code — 🟠] in ops
+    service obs(eye)[Logs / metrics / tracing — 🟢 (export to SIEM 🟠)] in ops
+    service guard(shield-check)[Org guardrails / compliance policy — 🟠] in ops
+    service access(wrench)[No inbound SSH; brokered admin / break-glass — 🟡] in ops
+    service previews(git-branch)[Per-PR preview environments — 🟢] in ops
+
+    %% =============== Flows =================
+    clients:B -- T:cdn
+    cdn:B -- T:waf
+    waf:B -- T:apigw
+    apigw:B -- T:runtimes
+
+    runtimes:B -- T:rdbms
+    runtimes:R -- L:cache
+    runtimes:L -- R:queue
+    cron:R -- L:runtimes
+    cron:L -- R:queue
+
+    %% External partners (BaaS / Tax) via controlled egress
+    runtimes:B -- T:egress
+    egress:B -- T:partnerlink
+
+    %% Observability taps
+    cdn:R -- L:obs
+    apigw:R -- L:obs
+    runtimes:R -- L:obs
+    rdbms:R -- L:obs
+    queue:R -- L:obs
+
+    %% Secrets / access touch points
+    runtimes:T -- B:secrets
+    cron:T -- B:secrets
+    rdbms:T -- B:secrets
+    secrets:R -- L:kms
+
+    %% Network containment
+    cdn:B -- T:pubnet
+    apigw:B -- T:pubnet
+    runtimes:B -- T:privatenet
+    cache:B -- T:privatenet
+    rdbms:B -- T:datanet
+    obj:B -- T:datanet
