@@ -1,48 +1,51 @@
+---
+title: Eagle Bank Architecture
+---
 architecture-beta
     %% =============== Legend =================
-    group legend(clipboard)[Legend]
-    service leg1(check-circle)[🟢 Provided by Platform PaaS] in legend
-    service leg2(alert-circle)[🟡 Shared / partial] in legend
-    service leg3(construction)[🟠 You implement] in legend
+    group legend(cloud)[Legend]
+    service leg1(server)[Provided by Platform PaaS] in legend
+    service leg2(server)[Shared partial] in legend
+    service leg3(server)[You implement] in legend
 
-    %% =============== Edge & Access =================
-    group edge(cloud)[Edge & Access]
-    service clients(users)[Clients (Mobile/Web)] in edge
-    service cdn(shield)[CDN + TLS + Basic DDoS — 🟢] in edge
-    service waf(firewall)[WAF rules — 🟡] in edge
-    service apigw(gateway)[API Gateway / Ingress — 🟡 auth wiring] in edge
-    service idp(lock)[OIDC Identity Provider — 🟠 (external / app auth)] in edge
+    %% =============== Edge and Access =================
+    group edge(cloud)[Edge and Access]
+    service clients(server)[Clients Mobile Web] in edge
+    service cdn(server)[CDN TLS Basic DDoS Platform] in edge
+    service waf(server)[WAF rules Shared] in edge
+    service apigw(server)[API Gateway Ingress Shared auth wiring] in edge
+    service idp(server)[OIDC Identity Provider You implement external app auth] in edge
 
     %% =============== Virtual Network =================
-    group net(network)[Virtual Network (multi-zone)]
-    service pubnet(globe)[Public edge subnets — 🟢 (ingress only)] in net
-    service privatenet(server)[Private app subnets — 🟢] in net
-    service datanet(database)[Private data subnets — 🟢] in net
-    service egress(outbox)[Egress controls (allow-lists, logging) — 🟡] in net
-    service partnerlink(link)[Private partner links — 🟠] in net
+    group net(cloud)[Virtual Network multizone]
+    service pubnet(server)[Public edge subnets Platform ingress only] in net
+    service privatenet(server)[Private app subnets Platform] in net
+    service datanet(database)[Private data subnets Platform] in net
+    service egress(server)[Egress controls allowlists logging Shared] in net
+    service partnerlink(server)[Private partner links You implement] in net
 
-    %% =============== App / Compute Tier =================
-    group app(cpu)[App / Compute]
-    service runtimes(container)[App runtimes (containers/functions) — 🟢] in app
-    service cron(clock)[Scheduled jobs / cron — 🟢] in app
-    service queue(queue)[Message queue / event bus — 🟠] in app
-    service cache(memory)[In-memory cache (KV) — 🟢] in app
+    %% =============== App   Compute Tier =================
+    group app(server)[App Compute]
+    service runtimes(server)[App runtimes containers functions Platform] in app
+    service cron(server)[Scheduled jobs cron Platform] in app
+    service queue(server)[Message queue event bus You implement] in app
+    service cache(server)[Inmemory cache KV Platform] in app
 
     %% =============== Data Tier =================
     group data(database)[Data Tier]
-    service rdbms(database)[Managed PostgreSQL (HA, PITR) — 🟢] in data
-    service obj(storage)[Object storage for logs/backups — 🟡] in data
-    service search(search)[Search / analytics — 🟠] in data
+    service rdbms(database)[Managed PostgreSQL HA PITR Platform] in data
+    service obj(disk)[Object storage for logs backups Shared] in data
+    service search(server)[Search analytics You implement] in data
 
-    %% =============== Ops / Security / Observability =================
-    group ops(settings)[Ops, Security, Observability]
-    service secrets(key)[Secrets management — 🟢] in ops
-    service kms(key-square)[Key mgmt / HSM (CMK) — 🟠] in ops
-    service rbac(users)[App RBAC & policy in code — 🟠] in ops
-    service obs(eye)[Logs / metrics / tracing — 🟢 (export to SIEM 🟠)] in ops
-    service guard(shield-check)[Org guardrails / compliance policy — 🟠] in ops
-    service access(wrench)[No inbound SSH; brokered admin / break-glass — 🟡] in ops
-    service previews(git-branch)[Per-PR preview environments — 🟢] in ops
+    %% =============== Ops   Security   Observability =================
+    group ops(server)[Ops Security Observability]
+    service secrets(server)[Secrets management Platform] in ops
+    service kms(server)[Key mgmt HSM CMK You implement] in ops
+    service rbac(server)[App RBAC policy in code You implement] in ops
+    service obs(server)[Logs metrics tracing Platform export to SIEM You implement] in ops
+    service guard(server)[Org guardrails compliance policy You implement] in ops
+    service access(server)[No inbound SSH brokered admin breakglass Shared] in ops
+    service previews(server)[PerPR preview environments Platform] in ops
 
     %% =============== Flows =================
     clients:B -- T:cdn
@@ -56,7 +59,7 @@ architecture-beta
     cron:R -- L:runtimes
     cron:L -- R:queue
 
-    %% External partners (BaaS / Tax) via controlled egress
+    %% External partners (BaaS   Tax) via controlled egress
     runtimes:B -- T:egress
     egress:B -- T:partnerlink
 
@@ -67,7 +70,7 @@ architecture-beta
     rdbms:R -- L:obs
     queue:R -- L:obs
 
-    %% Secrets / access touch points
+    %% Secrets   access touch points
     runtimes:T -- B:secrets
     cron:T -- B:secrets
     rdbms:T -- B:secrets
