@@ -29,6 +29,12 @@ This blueprint guides you in creating an investor-ready architecture diagram sho
 - Background: White
 - Grid: Enabled for alignment
 
+**Shape Library Setup:**
+1. Click **"More Shapes"** in the left panel
+2. Search for **"AWS Architecture"**  
+3. Enable the AWS library for professional, industry-standard iconography
+4. Use AWS shapes regardless of actual platform (universally recognized)
+
 **LucidChart Style Configuration:**
 
 Set up these styles first for consistent application:
@@ -80,7 +86,7 @@ Set up these styles first for consistent application:
 #### **Level 1: Outermost Container**
 - **Shape**: Large rounded rectangle
 - **Label**: "Edge Security Layer"
-- **Position**: Spans entire left side
+- **Position**: Center-left of canvas (users will be to the left of this)
 - **Style**: Apply **Highlight** style (container boundaries)
 
 #### **Level 2: VPC Container (Inside Edge)**
@@ -90,7 +96,7 @@ Set up these styles first for consistent application:
 - **Style**: Apply **Highlight** style (container boundaries)
 
 #### **Level 3: Subnet Containers (Inside VPC)**
-Create three containers side-by-side:
+Create four containers inside the VPC:
 
 **A. Public Subnets (Left)**
 - **Label**: "Public Subnets (Multi-AZ)"
@@ -107,80 +113,93 @@ Create three containers side-by-side:
 - **Style**: Apply **Highlight** style (container boundaries)
 - **Contains**: Databases, Object storage, Backups
 
+**D. Shared Services Layer (Bottom)**
+- **Label**: "Shared Services Layer"
+- **Style**: Apply **Highlight** style (container boundaries)
+- **Contains**: Identity, Secrets, KMS, Monitoring, Logging, RBAC
+
 ### **Step 3: Add Individual Services**
 
-#### **Edge Security Layer (Far Left)**
+#### **External Users (Far Left - Outside All Containers)**
 ```
-[Mobile/Web Clients] → Apply **Success** style (external users)
-         ↓
-[Global CDN] → Apply **Primary** style (Platform-provided)
+[Mobile/Web Clients] → AWS "Users" icon → Apply **Success** style (external users)
+```
+
+#### **Edge Security Layer (Inside Container)**
+```
+[Global CDN] → AWS "CloudFront" icon → Apply **Primary** style (Platform-provided)
          ↓ 
-[Web App Firewall] → Apply **Secondary** style (Shared)
+[Web App Firewall] → AWS "WAF" icon → Apply **Secondary** style (Shared)
          ↓
-[Edge Auth Gateway] → Apply **Accent** style (You implement)
+[Edge Auth Gateway] → AWS "API Gateway" icon → Apply **Accent** style (You implement)
 ```
 
 #### **Public Subnets**
 ```
-[Application Load Balancer] → Apply **Primary** style (Platform-provided)
-[NAT Gateways Multi-AZ] → Apply **Primary** style (Platform-provided)
+[Application Load Balancer] → AWS "Application Load Balancer" icon → Apply **Primary** style (Platform-provided)
+[NAT Gateways Multi-AZ] → AWS "NAT Gateway" icon → Apply **Primary** style (Platform-provided)
 ```
 
 #### **Private App Subnets (Main Application Layer)**
 ```
-[API Gateway with Auth] → Apply **Secondary** style (Shared)
-[Webhook Gateway] → Apply **Accent** style (You implement)
+[API Gateway with Auth] → AWS "API Gateway" icon → Apply **Secondary** style (Shared)
+[Webhook Gateway] → AWS "API Gateway" icon → Apply **Accent** style (You implement)
          ↓
-[Auto Scaling App Servers] → Apply **Primary** style (Platform-provided)
+[Auto Scaling App Servers] → AWS "Auto Scaling" icon → Apply **Primary** style (Platform-provided)
          ↓
-[Distributed Cache] → Apply **Primary** style (Platform-provided)
-[Message Queue with DLQ] → Apply **Accent** style (You implement)
-[Job Scheduler] → Apply **Primary** style (Platform-provided)
+[Distributed Cache] → AWS "ElastiCache" icon → Apply **Primary** style (Platform-provided)
+[Message Queue with DLQ] → AWS "SQS" icon → Apply **Accent** style (You implement)
+[Job Scheduler] → AWS "EventBridge" icon → Apply **Primary** style (Platform-provided)
 ```
 
 #### **Private Data Subnets**
 ```
-[Primary DB Multi-AZ] → Apply **Primary** style (Platform-provided)
-[Read Replica Cross-Region] → Apply **Primary** style (Platform-provided)
-[Object Storage with Lifecycle] → Apply **Secondary** style (Shared)
-[Automated Backup] → Apply **Primary** style (Platform-provided)
-[Search Engine Cluster] → Apply **Accent** style (You implement)
+[Primary DB Multi-AZ] → AWS "RDS" icon → Apply **Primary** style (Platform-provided)
+[Read Replica Cross-Region] → AWS "RDS" icon → Apply **Primary** style (Platform-provided)
+[Object Storage with Lifecycle] → AWS "S3" icon → Apply **Secondary** style (Shared)
+[Automated Backup] → AWS "Backup" icon → Apply **Primary** style (Platform-provided)
+[Search Engine Cluster] → AWS "OpenSearch" icon → Apply **Accent** style (You implement)
 ```
 
-### **Step 4: Add Shared Services (Bottom Center)**
-Create a separate container with **Highlight** style (container boundaries):
+### **Step 4: Add Shared Services (Inside VPC Container)**
+Create a container **inside the VPC container** with **Highlight** style (container boundaries):
 ```
-[Central Identity Provider] → Apply **Accent** style (You implement)
-[Secrets Management] → Apply **Primary** style (Platform-provided)
-[Key Management Service] → Apply **Accent** style (You implement)
-[Centralized Monitoring] → Apply **Primary** style (Platform-provided)
-[Centralized Logging] → Apply **Primary** style (Platform-provided)
-[Role-Based Access Control] → Apply **Accent** style (You implement)
-```
-
-### **Step 5: Add DevOps Pipeline (Bottom)**
-Create a horizontal flow container with **Highlight** style (container boundaries):
-```
-[CI/CD Pipeline] → Apply **Primary** style (Platform-provided)
-[Infrastructure as Code] → Apply **Primary** style (Platform-provided)
-[Automated Testing] → Apply **Accent** style (You implement)
-[Blue-Green Deploy] → Apply **Primary** style (Platform-provided)
-[Preview Environments] → Apply **Primary** style (Platform-provided)
+[Central Identity Provider] → AWS "Cognito" icon → Apply **Accent** style (You implement)
+[Secrets Management] → AWS "Secrets Manager" icon → Apply **Primary** style (Platform-provided)
+[Key Management Service] → AWS "KMS" icon → Apply **Accent** style (You implement)
+[Centralized Monitoring] → AWS "CloudWatch" icon → Apply **Primary** style (Platform-provided)
+[Centralized Logging] → AWS "CloudTrail" icon → Apply **Primary** style (Platform-provided)
+[Role-Based Access Control] → AWS "IAM" icon → Apply **Accent** style (You implement)
 ```
 
-### **Step 6: Add External Integration (Right Side)**
+### **Step 5: Add DevOps Pipeline (Inside Edge Security, Outside VPC)**
+Create a horizontal flow container **inside the Edge Security Layer but outside the VPC container** with **Highlight** style (container boundaries):
 ```
-[Egress Gateway] → Apply **Secondary** style (Shared)
-         ↓
-[Banking-as-a-Service] → Apply **Error** style (External services)
-[Tax-Reporting-as-a-Service] → Apply **Error** style (External services)
+[CI/CD Pipeline] → AWS "CodePipeline" icon → Apply **Primary** style (Platform-provided)
+[Infrastructure as Code] → AWS "CloudFormation" icon → Apply **Primary** style (Platform-provided)
+[Automated Testing] → AWS "CodeBuild" icon → Apply **Accent** style (You implement)
+[Blue-Green Deploy] → AWS "CodeDeploy" icon → Apply **Primary** style (Platform-provided)
+[Preview Environments] → AWS "EC2" icon → Apply **Primary** style (Platform-provided)
+```
+
+### **Step 6: Add External Integration**
+
+#### **Inside Private App Subnets (Your Infrastructure)**
+```
+[Egress Gateway] → AWS "NAT Gateway" icon → Apply **Secondary** style (Shared)
+```
+
+#### **Completely Outside Edge Security Layer (Partner Infrastructure)**
+```
+[Banking-as-a-Service] → AWS "Partner Network" icon → Apply **Error** style (External services)
+[Tax-Reporting-as-a-Service] → AWS "Partner Network" icon → Apply **Error** style (External services)
 ```
 
 ### **Step 7: Add Connection Lines**
 
 #### **Primary User Flow (Thick arrows)**
 ```
-Clients → CDN → WAF → Edge Auth → Load Balancer → API Gateway → App Servers → Database
+[External] Clients → [Edge Security] CDN → WAF → Edge Auth → [VPC] Load Balancer → API Gateway → App Servers → Database
 ```
 
 #### **Webhook Ingress Flow (Medium arrows)**

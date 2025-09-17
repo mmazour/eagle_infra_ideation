@@ -1,0 +1,82 @@
+---
+title: Eagle Bank Architecture - Startup MVP
+---
+architecture-beta
+    %% =============== Edge Security =================
+    group edge(cloud)[Edge Security Layer]
+    service cdn(server)[CDN with DDoS Protection] in edge
+    service waf(server)[Web Application Firewall] in edge
+    service edgeauth(server)[Edge Authentication] in edge
+
+    %% =============== Virtual Private Cloud =================
+    group vpc(cloud)[Virtual Private Cloud] in edge
+    
+    %% =============== Public Subnets =================
+    group publicnet(cloud)[Public Subnets] in vpc
+    service alb(server)[Application Load Balancer] in publicnet
+    service natgw(server)[NAT Gateway] in publicnet
+    
+    %% =============== Private App Subnets =================
+    group privatenet(cloud)[Private App Subnets] in vpc
+    service apigw(server)[API Gateway] in privatenet
+    service webhook(server)[Webhook Gateway] in privatenet
+    service appservers(server)[Auto Scaling App Servers] in privatenet
+    service cache(server)[Redis Cache] in privatenet
+    service queue(server)[Message Queue] in privatenet
+    
+    %% =============== Shared Services =================
+    group shared(cloud)[Shared Services] in vpc
+    service identity(server)[Identity Provider] in shared
+    service secrets(server)[Secrets Management] in shared
+    service monitoring(server)[Basic Monitoring] in shared
+    
+    %% =============== External Managed Services =================
+    service database(database)[Managed Database Aurora]
+    service objectstore(disk)[S3 Object Storage]
+    service github(server)[GitHub Actions CI/CD]
+    
+    %% =============== External Partners =================
+    service baas(server)[Banking-as-a-Service]
+    service traas(server)[Tax-Reporting-as-a-Service]
+    
+    %% =============== Users =================
+    service users(internet)[Mobile and Web Users]
+    
+    %% =============== Core User Flow =================
+    users:R -- L:cdn
+    cdn:B -- T:waf
+    waf:B -- T:edgeauth
+    edgeauth:B -- T:alb
+    alb:B -- T:apigw
+    apigw:B -- T:appservers
+    
+    %% =============== Data Access Flow =================
+    appservers:B -- T:database
+    appservers:R -- L:cache
+    appservers:L -- R:objectstore
+    appservers:R -- L:queue
+    
+    %% =============== Authentication Flow =================
+    edgeauth:R -- L:identity
+    apigw:R -- L:identity
+    appservers:T -- B:secrets
+    
+    %% =============== Webhook Ingress Flow =================
+    waf:R -- L:webhook
+    webhook:B -- T:appservers
+    
+    %% =============== External Partner Integration =================
+    appservers:B -- T:natgw
+    natgw:R -- L:baas
+    natgw:L -- R:traas
+    baas:B -- T:webhook
+    traas:B -- T:webhook
+    
+    %% =============== CI/CD Flow =================
+    github:B -- T:appservers
+    
+    %% =============== Monitoring Flow =================
+    appservers:R -- L:monitoring
+    apigw:R -- L:monitoring
+    webhook:R -- L:monitoring
+    database:R -- L:monitoring
