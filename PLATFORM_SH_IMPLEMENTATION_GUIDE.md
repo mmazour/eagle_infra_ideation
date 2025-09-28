@@ -799,7 +799,328 @@ core_redis:
 
 **This complete architecture - with PostgreSQL database isolation, Vault secret segregation, and Redis cache isolation - provides enterprise-grade security architecture that scales from $22/month to full production without requiring custom security implementations or complex access control systems.**
 
-**This multi-application architecture with complete data, secret, and cache isolation provides a production-ready, compliance-friendly foundation that grows with your FinTech business while maintaining security best practices from day one.**
+### Inter-Service Audit Logging - FinTech Compliance Ready
+
+**🚨 Critical Platform.sh Limitation**: Platform.sh **does NOT automatically log inter-service HTTP requests/responses** between applications. This creates a significant compliance gap for FinTech requirements requiring complete audit trails of service-to-service communication.
+
+#### What Platform.sh Provides (Limited):
+
+**🟡 Available Logging**:
+- **Container logs**: Application stdout/stderr (your application's log statements)
+- **Basic access logs**: External requests to services (not inter-service communication)
+- **DNS query logs**: Internal hostname lookups between services
+- **Activity logs**: Deployments, environment changes, user access
+- **100MB automatic log trimming**: All log files trimmed to prevent storage issues
+
+**❌ Missing for FinTech Audit Trails**:
+- **No automatic logging** of Customer API → Core Rails → WaaS API requests
+- **No request/response body capture** for internal service communication
+- **No correlation ID tracking** across service boundaries
+- **No detailed timing/performance data** for inter-service calls
+- **No long-term retention** for regulatory compliance (1+ year requirements)
+
+#### Implementation Solutions for FinTech Compliance:
+
+### **Option 1: Application-Level Logging (Recommended Phases 1-3)**
+
+**Philosophy**: Implement structured logging with correlation IDs in each application for complete audit trail control.
+
+**Rails Core API Implementation**:
+```ruby
+# config/production.rb
+config.log_tags = [:uuid]  # Automatic request correlation
+config.lograge.enabled = true
+config.lograge.formatter = Lograge::Formatters::Logstash.new
+
+# app/controllers/application_controller.rb
+before_action :log_incoming_request
+after_action :log_outgoing_response
+
+private
+
+def log_incoming_request
+  Rails.logger.info({
+    event: 'incoming_request',
+    correlation_id: request.uuid,
+    source_service: request.headers['X-Source-Service'],
+    source_ip: request.remote_ip,
+    method: request.method,
+    path: request.path,
+    user_id: current_user&.id,
+    session_id: session.id,
+    timestamp: Time.current.iso8601,
+    user_agent: request.user_agent
+  }.to_json)
+end
+
+def log_outgoing_response
+  Rails.logger.info({
+    event: 'outgoing_response',
+    correlation_id: request.uuid,
+    status: response.status,
+    response_time_ms: (Time.current.to_f - request.start_time.to_f) * 1000,
+    timestamp: Time.current.iso8601
+  }.to_json)
+end
+
+# For outbound service calls
+class ServiceClient
+  def self.call_service(service, endpoint, data, correlation_id)
+    Rails.logger.info({
+      event: 'outgoing_service_request',
+      correlation_id: correlation_id,
+      target_service: service,
+      endpoint: endpoint,
+      timestamp: Time.current.iso8601
+    }.to_json)
+
+    response = HTTParty.post("http://#{service}.internal#{endpoint}", {
+      headers: {
+        'X-Request-ID' => correlation_id,
+        'X-Source-Service' => 'core-rails',
+        'Content-Type' => 'application/json'
+      },
+      body: data.to_json
+    })
+
+    Rails.logger.info({
+      event: 'incoming_service_response',
+      correlation_id: correlation_id,
+      target_service: service,
+      status: response.code,
+      response_time_ms: response.time * 1000,
+      timestamp: Time.current.iso8601
+    }.to_json)
+
+    response
+  end
+end
+```
+
+**Node.js API Implementation (Customer API & WaaS API)**:
+```javascript
+const winston = require('winston');
+const { v4: uuidv4 } = require('uuid');
+
+// Configure structured logging
+const logger = winston.createLogger({
+  format: winston.format.combine(
+    winston.format.timestamp(),
+    winston.format.json()
+  ),
+  transports: [
+    new winston.transports.Console()
+  ]
+});
+
+// Middleware for all incoming requests
+app.use((req, res, next) => {
+  req.correlationId = req.headers['x-request-id'] || uuidv4();
+  req.startTime = Date.now();
+
+  // Log incoming request
+  logger.info({
+    event: 'incoming_request',
+    correlation_id: req.correlationId,
+    source_service: req.headers['x-source-service'],
+    source_ip: req.ip,
+    method: req.method,
+    path: req.path,
+    user_id: req.user?.id,
+    session_id: req.sessionID,
+    timestamp: new Date().toISOString(),
+    user_agent: req.headers['user-agent']
+  });
+
+  // Log response when finished
+  res.on('finish', () => {
+    logger.info({
+      event: 'outgoing_response',
+      correlation_id: req.correlationId,
+      status: res.statusCode,
+      response_time_ms: Date.now() - req.startTime,
+      timestamp: new Date().toISOString()
+    });
+  });
+
+  next();
+});
+
+// Service-to-service communication helper
+const callService = async (service, endpoint, data, correlationId) => {
+  logger.info({
+    event: 'outgoing_service_request',
+    correlation_id: correlationId,
+    target_service: service,
+    endpoint: endpoint,
+    timestamp: new Date().toISOString()
+  });
+
+  const startTime = Date.now();
+
+  try {
+    const response = await fetch(`http://${service}.internal${endpoint}`, {
+      method: 'POST',
+      headers: {
+        'X-Request-ID': correlationId,
+        'X-Source-Service': 'customer-api', // or 'waas-api'
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(data)
+    });
+
+    logger.info({
+      event: 'incoming_service_response',
+      correlation_id: correlationId,
+      target_service: service,
+      status: response.status,
+      response_time_ms: Date.now() - startTime,
+      timestamp: new Date().toISOString()
+    });
+
+    return response;
+  } catch (error) {
+    logger.error({
+      event: 'service_request_error',
+      correlation_id: correlationId,
+      target_service: service,
+      error: error.message,
+      response_time_ms: Date.now() - startTime,
+      timestamp: new Date().toISOString()
+    });
+    throw error;
+  }
+};
+```
+
+**Benefits of Application-Level Logging**:
+- ✅ **Complete control** over what's logged and how
+- ✅ **Zero additional Platform.sh costs**
+- ✅ **Works from Phase 1** without tier upgrades
+- ✅ **PII redaction** at source (before logging)
+- ✅ **Correlation tracking** across all service boundaries
+- ✅ **Structured JSON format** for easy parsing and analysis
+
+**Implementation Cost**: **~$0** (uses existing Platform.sh logging)
+**Development Time**: 1-2 weeks for comprehensive implementation
+**Coverage**: Complete inter-service audit trail with correlation IDs
+
+### **Option 2: External Log Forwarding (Phases 4+)**
+
+**Platform.sh Requirements**:
+- **Enterprise/Elite tier**: €135+/month (~$145+/month)
+- **Observability Suite**: Additional cost (contact Platform.sh sales)
+- **Manual configuration**: Via Platform.sh support ticket
+
+**Cost-Effective External Logging Options for Startups**:
+
+**Budget-Friendly Options** (~$20-100/month):
+- **LogDNA/Mezmo**: $3/GB, good compliance features
+- **Papertrail**: $7/month for 16GB, simple setup
+- **Loggly**: $79/month for 5GB with 30-day retention
+- **Coralogix**: Usage-based pricing, FinTech compliance features
+
+**Mid-Tier Options** (~$100-300/month):
+- **New Relic Logs**: $0.10/GB with $0 free tier
+- **Elastic Cloud**: $95/month starter with Kibana analytics
+- **Grafana Loki**: $50/month hosted with long-term retention
+
+**Enterprise Options** (mentioned for completeness):
+- **Datadog**: $1.00-2.50/GB (~$100-500/month)
+- **Splunk**: ~$4/GB (~$400+/month)
+
+**Setup Process**:
+1. Upgrade to Platform.sh Enterprise/Elite tier
+2. Contact Platform.sh support to enable log forwarding
+3. Configure external service integration
+4. Implement application-level structured logging (Option 1)
+5. Set up retention policies and compliance monitoring
+
+**Total Monthly Cost**: **$165-445/month** (Platform.sh Enterprise + external service)
+
+### **Option 3: Hybrid Approach (Recommended for Phase 4+)**
+
+**Strategy**: Combine application-level logging with selective external forwarding
+
+**Implementation**:
+1. **Phase 1-3**: Use application-level logging with Platform.sh native capabilities
+2. **Phase 4**: Evaluate external forwarding for long-term compliance
+3. **Choose cost-effective external service** based on actual log volumes
+4. **Forward only audit-critical logs** to reduce external service costs
+5. **Maintain application-level logging** for real-time debugging and monitoring
+
+### **FinTech Compliance Implementation Guidelines**
+
+**Mandatory Audit Trail Components**:
+- **Correlation IDs**: Track requests across all service boundaries
+- **Timestamps**: ISO-8601 format in UTC for consistent ordering
+- **User identification**: User ID, session ID where applicable
+- **Request/response metadata**: HTTP methods, status codes, response times
+- **Source/target services**: Clear identification of communication paths
+- **Error logging**: Comprehensive error capture with correlation
+
+**PII Redaction Strategy**:
+```javascript
+// Implement before logging, never post-process
+const redactPII = (data) => {
+  const redacted = { ...data };
+
+  // Redact sensitive fields
+  if (redacted.ssn) redacted.ssn = redacted.ssn.replace(/.(?=.{4})/g, 'X');
+  if (redacted.account_number) redacted.account_number = 'REDACTED';
+  if (redacted.email) redacted.email = redacted.email.replace(/(.{2}).+@/, '$1***@');
+
+  return redacted;
+};
+```
+
+**Retention Requirements**:
+- **PCI DSS**: Minimum 1-year retention, 90 days immediately accessible
+- **FinTech General**: 1-7 years depending on transaction types
+- **Regulatory Audit**: Tamper-evident storage with access controls
+
+### **Implementation Strategy by Phase**
+
+**Phase 1-2 (Dev/Sandbox)**:
+- Implement application-level structured logging
+- Use Platform.sh native logging (100MB limit)
+- Cost: **$0 additional**
+- Focus: Development debugging and initial compliance patterns
+
+**Phase 3 (Alpha Testing)**:
+- Enhance logging with comprehensive correlation tracking
+- Monitor log volumes and compliance requirements
+- Cost: **$0 additional**
+- Focus: Real-world audit trail validation
+
+**Phase 4 (Pre Go-Live)**:
+- **Decision Point**: Evaluate external log forwarding needs
+- **Option A**: Continue with Platform.sh native (~$0 additional)
+- **Option B**: Upgrade to Enterprise + budget external service (~$200-300/month)
+- Focus: Long-term retention and compliance validation
+
+**Phase 5+ (Operational)**:
+- Scale external logging based on transaction volumes
+- Implement automated compliance monitoring
+- Cost: Scale with business growth
+- Focus: Production compliance and incident response
+
+### **Performance and Cost Optimization**
+
+**Log Volume Management**:
+- **Sampling**: Log 100% of errors, sample successful requests based on volume
+- **Async logging**: Use background jobs for non-critical audit entries
+- **Structured fields only**: Avoid logging full request/response bodies in production
+- **Correlation focus**: Emphasize request flow tracking over detailed payloads
+
+**Storage Optimization**:
+- **Hot/cold storage**: Recent logs immediately accessible, older logs archived
+- **Compression**: JSON logs compress well for long-term storage
+- **Selective forwarding**: Send only compliance-critical logs to expensive external services
+
+**This comprehensive inter-service audit logging strategy provides FinTech-compliant request tracking from Phase 1 through operational scale, balancing compliance requirements with startup cost constraints.**
+
+**This multi-application architecture with complete data, secret, cache isolation, and comprehensive audit logging provides a production-ready, compliance-friendly foundation that grows with your FinTech business while maintaining security best practices from day one.**
 
 ---
 

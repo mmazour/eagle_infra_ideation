@@ -440,7 +440,49 @@ Required for production FinTech systems:
 **To**: Vendor-specific capability mapping with business-aligned phasing
 **Result**: Realistic implementation roadmap with accurate cost modeling and limitation awareness
 
-**Key Insight**: The combination of AWS Well-Architected principles + vendor-specific capabilities + business development phases + cost modeling creates a comprehensive infrastructure planning methodology that balances technical excellence with startup pragmatism.
+**Key Insight**: The combination of AWS Well-Architected principles + vendor-specific capabilities + business development phases + compliance requirements + cost modeling creates a comprehensive infrastructure planning methodology that balances technical excellence, regulatory compliance, and startup pragmatism.
+
+### **Compliance-Driven Architecture Patterns**
+**Critical Discovery**: **Auditability is a first-class architectural requirement** for FinTech, not an afterthought
+- **Inter-service communication logging** is essential for regulatory compliance but often missing from platform offerings
+- **Platform limitations can drive better solutions**: Platform.sh's lack of automatic inter-service logging led to application-level implementation providing MORE control
+- **Progressive compliance strategy**: Build compliance-ready foundation from Phase 1, evolve external integration as revenue scales
+
+**Application-Level Audit Logging Benefits**:
+- **Complete control** over what's logged and correlation tracking
+- **Zero additional platform costs** during pre-revenue phases
+- **PII redaction at source** (not post-processing) for true compliance
+- **Structured JSON logging** with standardized fields across all services
+
+### **Cost-Effective External Service Evaluation**
+**Vendor Tier Assessment**: Distinguish between "top-tier" expensive services vs startup-appropriate alternatives
+- **Budget-friendly options** ($3-79/month): LogDNA, Papertrail, Loggly
+- **Mid-tier solutions** ($100-300/month): New Relic, Elastic Cloud, Grafana Loki
+- **Enterprise solutions** ($400+/month): Datadog, Splunk for full-scale operations
+
+**Key Pattern**: Always research multiple vendor tiers when evaluating external services - startup needs often align with mid-tier capabilities at fraction of enterprise costs
+
+### **Compliance-Driven Architecture Methodology**
+**New Framework Discovered**: FinTech architecture requires **compliance-first thinking** where regulatory requirements drive technical decisions:
+
+1. **Auditability Assessment**: Evaluate platform audit logging capabilities early in vendor assessment
+2. **Progressive Compliance Strategy**: Build compliance-ready foundations that scale cost-effectively
+3. **Application-Level Control**: Sometimes platform limitations lead to better, more controlled solutions
+4. **Correlation Architecture**: Design request tracking across all service boundaries from day one
+5. **PII Protection at Source**: Implement data redaction before logging, never post-processing
+6. **Retention Planning**: Consider long-term storage requirements in initial architecture decisions
+
+**Performance vs Compliance Balance**:
+- **Structured logging standards**: JSON with standardized fields across all services
+- **Log volume optimization**: Sampling strategies for high-traffic scenarios
+- **Async logging patterns**: Background processing for non-critical audit entries
+- **Hot/cold storage**: Recent logs accessible, older logs archived for compliance
+
+**Cost-Tier Vendor Strategy**:
+- **Always research multiple tiers**: Budget → Mid-tier → Enterprise options
+- **Startup-appropriate services**: Often mid-tier provides needed compliance features
+- **Progressive scaling**: Start with budget options, upgrade as revenue supports
+- **Avoid enterprise lock-in**: Maintain ability to switch vendors as needs evolve
 
 ---
 
@@ -453,6 +495,8 @@ Required for production FinTech systems:
 - **Complete service isolation** across data/secrets/cache/environment layers
 - **Business-aligned cost scaling** with development phases
 - **Enterprise security from day one** for FinTech compliance
+- **Auditability as architectural requirement** - inter-service logging essential
+- **Progressive compliance implementation** - build foundation early, scale external services with revenue
 
 ## Technology Stack Decisions
 - **Core Business Logic**: Ruby on Rails
@@ -460,14 +504,19 @@ Required for production FinTech systems:
 - **Partner Integration Layer**: Node.js/TypeScript for external APIs
 - **Session Management**: Redis-based stateless architecture
 - **Database Strategy**: PostgreSQL with service-specific databases
+- **Audit Strategy**: Application-level structured logging with correlation IDs across all service boundaries
+- **Compliance Strategy**: PII redaction at source, structured JSON logging, 1+ year retention planning
 
 ## Platform.sh Architecture Insights
 - **Multi-application support**: Excellent via `.platform/applications.yaml`
 - **Secret isolation**: Vault endpoint-based segregation works perfectly
 - **Database isolation**: PostgreSQL endpoints enable complete data separation
 - **Cache isolation**: Redis requires application-level database number selection
+- **Audit logging limitation**: No automatic inter-service request/response logging - requires application-level implementation
 - **Cost scaling**: $22 → $50-80 → $100-150 → $200-300 → $400-1200/month by phase
 - **Critical limitation**: Enterprise-Dedicated migration requires new project creation
+- **External logging**: Enterprise/Elite tier required for log forwarding ($145+/month)
+- **Compliance gap**: 100MB log trimming insufficient for FinTech retention requirements
 
 ## Investigation & Working Style Patterns
 - **Comprehensive research** before architectural decisions
@@ -475,3 +524,8 @@ Required for production FinTech systems:
 - **Practical implementation focus** with real configuration examples
 - **Both technical excellence and business pragmatism** in evaluation
 - **Detailed documentation** with code examples and polling locations for updates
+- **Compliance-first thinking** - consider regulatory requirements as architectural drivers
+- **Progressive implementation strategy** - build foundations that scale with business phases
+- **Cost-tier vendor evaluation** - always research budget-friendly alternatives to enterprise services
+- **Platform limitation assessment** - understand what's NOT provided as early as possible
+- **Application-level control preference** - sometimes custom implementation provides better compliance than platform features
