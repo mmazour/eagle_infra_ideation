@@ -33,12 +33,13 @@ This guide maps AWS Well-Architected components to Platform.sh services, providi
 
 ---
 
-### Managed Database (PostgreSQL/MySQL)
-**Platform.sh Name**: PostgreSQL and MariaDB/MySQL Services
-**AWS Equivalent**: Amazon RDS
+### Managed Database (PostgreSQL Only)
+**Platform.sh Name**: PostgreSQL Service
+**AWS Equivalent**: Amazon RDS PostgreSQL
 
 **Configuration**: Automatic with YAML configuration
-- Large selection of managed database versions
+- PostgreSQL versions 12-17 currently supported
+- **PostgreSQL 18**: Not yet announced - see polling locations below
 - Integrated with Git workflow and unified backup
 - High availability and redundancy built-in
 
@@ -49,9 +50,10 @@ This guide maps AWS Well-Architected components to Platform.sh services, providi
 
 **Setup Timing**: Can be added anytime via `services.yaml`
 
-**High Availability**:
-- Standard: Automated redundancy
-- Enterprise Dedicated Gen 3: Triple-redundant VMs with failover
+**High Availability & Read Replicas**:
+- **Standard Tiers**: Automated basic redundancy only
+- **Enterprise Grid HA/Dedicated Gen 3**: Triple-redundant VMs with failover + PostgreSQL read replicas
+- **Read replicas NOT available** in standard/production tiers
 
 **Must Do at Outset**: Configure database sizing appropriately - resizing later requires downtime
 
@@ -212,18 +214,21 @@ This guide maps AWS Well-Architected components to Platform.sh services, providi
 
 **Your Responsibility**:
 - Application architecture must support horizontal scaling
-- Database design for read replicas
+- Database design for read replicas (Enterprise-Dedicated only)
 - Session management for stateless apps
 
-**Burden Estimate**: **High** - fundamental architecture decisions
-- Horizontal scaling prep: 2-4 weeks development
-- Stateless session management: 1-2 weeks
+**Burden Estimate**: **Low** - for Rails/Redis stateless architecture
+- If designed stateless from start: Minimal additional work
+- Rails + Redis session store: Platform.sh recommended approach
+- **Note**: Your Rails/Redis architecture perfectly aligns with Platform.sh auto-scaling requirements
 
 **Pricing Impact**: **Significant** (Enterprise Dedicated required)
 - Prorated billing during scale events
 - Base cost much higher than standard plans
 
 **Setup Timing**: Must be configured at Enterprise Dedicated setup
+
+**🚨 CRITICAL LIMITATION**: Enterprise-Dedicated cannot be added to existing projects - requires creating new project and manual migration
 
 ---
 
@@ -305,7 +310,10 @@ This guide maps AWS Well-Architected components to Platform.sh services, providi
 - Service user exclusions for automation
 - Automatic user deactivation on IdP removal
 
-**Enterprise Tier Requirement**: SSO only available on Enterprise plans
+**Pricing Requirements**:
+- **Elite Tier Required**: Contact for pricing (higher than €135/month)
+- SSO/OIDC integration with major providers (Okta, Azure AD)
+- **Alternative for Pre-Revenue**: Implement basic authentication in application, migrate to SSO later
 
 ---
 
@@ -345,6 +353,162 @@ This guide maps AWS Well-Architected components to Platform.sh services, providi
 - Rollback procedure implementation
 
 **Cost Consideration**: Doubles infrastructure costs during deployment
+
+---
+
+## Multi-Application Architecture & Secret Segregation
+
+*Platform.sh provides excellent native support for multi-service architectures with built-in secret isolation - perfect for FinTech security requirements*
+
+### Multi-Service Architecture Support
+
+**Native Multi-Application Model**: Platform.sh handles complex architectures via `.platform/applications.yaml`
+- **Example Architecture**: Core Rails API + Customer API (Node.js) + WaaS API (Node.js)
+- **Internal Networking**: Services communicate via internal hostnames (zero additional network costs)
+- **Shared Services**: All applications share PostgreSQL, Redis, monitoring, backups
+- **Independent Scaling**: Each service scales independently based on load
+
+**Cost Impact**: Approximately **1.5-2x single-service costs**
+- Additional CPU/Memory per service: ~€5-20/month depending on sizing
+- No additional base fees (single project covers all applications)
+- Shared infrastructure reduces per-service overhead
+
+### Secret Segregation - "Principle of Least Privilege" Made Easy
+
+**🎯 Critical Security Advantage**: Platform.sh provides **endpoint-based Vault access control** enabling true secret isolation between applications without complex custom implementation.
+
+#### How Application-Specific Secrets Work:
+
+**1. Vault Endpoint Configuration** (in `.platform/services.yaml`):
+```yaml
+vault-kms:
+  type: vault-kms:1.12
+  configuration:
+    endpoints:
+      customer_secrets:        # Customer API endpoint
+        - policy: customer_admin
+          key: customer-signing-key
+          type: sign
+      waas_secrets:           # WaaS API endpoint
+        - policy: waas_admin
+          key: waas-signing-key
+          type: sign
+      core_secrets:           # Core Rails endpoint
+        - policy: core_admin
+          key: core-signing-key
+          type: sign
+```
+
+**2. Application-Specific Relationships** (in `.platform/applications.yaml`):
+```yaml
+customer-api:
+  type: nodejs:18
+  relationships:
+    vault:
+      service: vault-kms
+      endpoint: customer_secrets    # Can ONLY access customer secrets
+    database: "postgresql:postgresql"
+    cache: "redis:redis"
+
+waas-api:
+  type: nodejs:18
+  relationships:
+    vault:
+      service: vault-kms
+      endpoint: waas_secrets        # Can ONLY access WaaS secrets
+    database: "postgresql:postgresql"
+    # Note: No Redis access for WaaS API
+
+core-rails:
+  type: ruby:3.1
+  relationships:
+    vault:
+      service: vault-kms
+      endpoint: core_secrets        # Can ONLY access core secrets
+    database: "postgresql:postgresql"
+    cache: "redis:redis"
+```
+
+**3. Application-Level Environment Variables** (like individual `.env` files):
+```yaml
+# Each app gets its own environment configuration
+customer-api:
+  variables:
+    env:
+      GRAPHQL_ENDPOINT: "https://api.eaglebank.com/graphql"
+      CUSTOMER_API_RATE_LIMIT: "1000"
+      LOG_LEVEL: "debug"
+
+waas-api:
+  variables:
+    env:
+      WAAS_PROVIDER_URL: "https://partner.example.com/api"
+      WEBHOOK_TIMEOUT: "30000"
+      LOG_LEVEL: "info"
+
+core-rails:
+  variables:
+    env:
+      RAILS_ENV: "production"
+      RAILS_LOG_LEVEL: "info"
+      DATABASE_POOL_SIZE: "20"
+```
+
+### Security Isolation Guarantees
+
+**🔒 Automatic Application Isolation**:
+- **Customer API cannot access WaaS secrets** (different Vault endpoints)
+- **WaaS API cannot access Customer secrets** (endpoint segregation)
+- **Core Rails API controls access to both** (separate endpoint for core secrets)
+- Each application receives different authentication tokens via `PLATFORM_RELATIONSHIPS`
+
+**🎯 Service-Level Access Control**:
+- Applications only access services through defined relationships
+- No relationship = no access (default deny)
+- Database access can be shared while secrets remain isolated
+- Cache access can be granted selectively per application
+
+**📊 Policy-Based Permissions**:
+- Different permission levels per endpoint (admin, read-only, sign, verify)
+- Fine-grained access control without complex setup
+- Vault policies enforce cryptographic operation restrictions
+
+### Practical Implementation Benefits
+
+**✅ "Principle of Least Privilege" Without Complexity**:
+- Each service sees only its required secrets and services
+- No manual secret distribution or rotation
+- Built-in audit trail through Platform.sh logging
+- Zero-trust architecture with service isolation
+
+**✅ Like Individual `.env` Files, But Better**:
+- **Security**: Sensitive secrets through Vault, not plain text
+- **Environment Sync**: Same config structure across dev/staging/production
+- **Git-Free Secrets**: Secrets managed outside version control
+- **Service Isolation**: Each app only sees relevant services
+- **Centralized Management**: All config in one place, distributed automatically
+
+**✅ Development Workflow Advantages**:
+- **Single Deployment**: All services deploy together via Git
+- **Shared CI/CD**: One pipeline handles all services
+- **Preview Environments**: Each branch creates ALL services automatically with proper isolation
+- **Local Development**: Use `platform relationships` to replicate service connections locally
+
+### Cost-Effective FinTech Security Architecture
+
+**Multi-Application Monthly Cost Scaling**:
+- **Phase 0**: +$15-30/month (3 minimal services vs 1)
+- **Phase 1**: +$20-40/month (development-tier resources per service)
+- **Phase 2**: +$30-60/month (production-tier resources per service)
+- **Advanced Features**: Shared monitoring, logging, backups across all services
+
+**Security Value Proposition**:
+- **Enterprise-grade secret management** available from Phase 0
+- **Regulatory compliance** through built-in audit trails and access controls
+- **Zero custom security infrastructure** required
+- **Scales with business** from startup to enterprise without architectural changes
+
+**This multi-application architecture with secret segregation provides a production-ready, compliance-friendly foundation that grows with your FinTech business while maintaining security best practices from day one.**
 
 ---
 
@@ -417,40 +581,111 @@ This guide maps AWS Well-Architected components to Platform.sh services, providi
 
 ---
 
-## Pre-Revenue Startup Implementation Roadmap
+## Refined Implementation Roadmap for FinTech Startup Phases
 
-### Phase 1: Essential Foundation (Weeks 1-2)
-**Immediate Implementation** - Low cost, high value:
+*Based on 6-phase startup progression with specific Platform.sh capabilities and limitations*
+
+### Phase 0: Basic Infrastructure Setup (Getting Started)
+**Minimum Viable Platform Setup** - Entry-level cost:
+
+**Platform.sh/Upsun Pricing Reality**:
+- ❌ **No traditional free tier** - Platform.sh discontinued free trials August 2025
+- ✅ **Upsun 15-day free trial** - Full platform access for evaluation
+- **Minimum Real Project Cost**: ~$22 USD/month (~€20/month)
+
+**What $22/month Includes**:
+1. ✅ **Base Project Fee**: €9.00/month (~$9.80 USD)
+2. ✅ **1 User License**: €11.00/month (~$12.00 USD)
+3. ✅ **Basic Resources**: 0.1 CPU, 64 MB RAM (minimal but functional)
+4. ✅ **Instant preview environments**
+5. ✅ **CI/CD pipeline**
+6. ✅ **Basic PostgreSQL database**
+7. ✅ **Redis cache**
+8. ✅ **30 days of metrics**
+9. ✅ **500k requests/month**
+10. ✅ **10 GB bandwidth**
+
+**First Customer Incentive**: Up to $19/month credit (covers most base cost initially)
+
+**Currency Notes**:
+- **Primary Currency**: EUR (Euros) with USD/GBP/CAD/AUD support
+- **Regional Pricing**: Same globally (US = UK = everywhere)
+- **Current Rate**: ~€1.00 = $1.09 USD
+
+**Reality Check**: While $22/month is the absolute minimum, realistic development quickly scales to $50-100/month once you add production-sized databases and adequate storage for FinTech applications.
+
+**Monthly Cost**: ~$22 USD minimum
+**Suitable For**: Initial setup, basic testing, proof-of-concept
+**Limitation**: Minimal resources, suitable only for very early development
+
+---
+
+### Phase 1: Dev Phase (Right Now)
+**Development Environment Setup** - Minimal cost:
 1. ✅ **Infrastructure as Code** - Design YAML configurations
 2. ✅ **CI/CD Pipeline** - Set up Git workflow
-3. ✅ **Managed Database** - Configure appropriate sizing
-4. ✅ **Secrets Management** - Implement secret taxonomy
-5. ✅ **Basic WAF** - Configure file upload restrictions
+3. ✅ **Managed PostgreSQL** - Development tier sizing
+4. ✅ **Redis Cache** - For Rails session management
+5. ✅ **Secrets Management** - Implement taxonomy
+6. ✅ **Basic WAF** - File upload restrictions
 
-**Total Monthly Cost**: $50-150 (Development plan)
+**Monthly Cost**: ~$50-80 (Development plan with adequate resources)
+**Downtime Tolerance**: High (development only)
 
-### Phase 2: Performance & Reliability (Weeks 3-4)
-**Value-Add Services** - Moderate cost:
-1. ✅ **Distributed Cache** - Implement Redis caching
-2. ✅ **Preview Environments** - Set up branch-based testing
-3. ✅ **CDN** - Add Fastly integration
-4. ⚠️ **Object Storage** - Implement external solution (DigitalOcean Spaces)
+### Phase 2: Sandbox Phase (Minimal Online Demo)
+**Shared Demo Environment** - All fake data:
+1. ✅ **Preview Environments** - Branch-based deployments
+2. ✅ **Production-tier PostgreSQL** - Still small sizing
+3. ✅ **Fastly CDN** - For static assets and help files
+4. ✅ **Basic Monitoring** - Free tier external tools (New Relic free)
 
-**Additional Monthly Cost**: +$25-50
+**Monthly Cost**: ~$100-150 (Production plan + CDN + realistic resource allocation)
+**Downtime Tolerance**: High (sandbox only, fake data)
 
-### Phase 3: Growth Preparation (Months 2-3)
-**Scalability Features** - Higher cost, defer until revenue:
-1. 🔄 **Auto Scaling** - Requires Enterprise Dedicated ($500+/month)
-2. 🔄 **Advanced Monitoring** - Requires Enterprise/Elite tier
-3. 🔄 **Blue-Green Deployment** - Doubles infrastructure costs
-4. 🔄 **DDoS Surge Protection** - $2,400 upfront cost
+### Phase 3: Internal Live Danger Phase (Limited Real Users)
+**Real-world Effects Testing** - Founders + handpicked users:
+1. ✅ **Enhanced Database Sizing** - Handle real transaction volume
+2. ✅ **Automated Backups** - Advanced tier for better RPO
+3. ⚠️ **External Monitoring** - New Relic or Datadog paid tiers
+4. ⚠️ **Object Storage** - DigitalOcean Spaces if needed
 
-### Phase 4: Enterprise Features (Post-Revenue)
-**Advanced Security & Compliance**:
-1. 💰 **SSO/Identity** - Enterprise tier required
-2. 💰 **Advanced WAF** - Fastly Next-Gen subscription
-3. 💰 **Premium Backups** - 6-hour RPO capability
-4. 💰 **Multi-region deployment** - Geographic redundancy
+**Monthly Cost**: ~$200-300
+**Downtime Tolerance**: Medium (can schedule maintenance windows)
+
+### Phase 4: Pre Go-Live Test Phase (Production-Equivalent Infrastructure)
+**🚨 CRITICAL DECISION POINT** - Enterprise-Dedicated cannot be added to existing projects
+
+**Option A: Continue on Standard with Enhanced Monitoring**
+1. ✅ **Enterprise Tier** - €135/month (~$145) for monitoring/logging
+2. ✅ **Advanced Backup Plan** - Premium tier
+3. ✅ **External Load Testing** - Validate capacity
+4. ⚠️ **No Read Replicas** - Only available in Enterprise-Dedicated
+
+**Monthly Cost**: ~$400-500
+**Limitation**: No database read replicas, basic redundancy only
+
+**Option B: Migrate to Enterprise-Dedicated (New Project Required)**
+1. 🔄 **Create new Enterprise-Dedicated project** - Manual migration needed
+2. ✅ **Triple-redundant architecture** - 99.99% SLA
+3. ✅ **PostgreSQL read replicas** - True production setup
+4. ✅ **Auto-scaling capability** - With Rails/Redis architecture
+5. ✅ **Advanced monitoring included** - Full observability suite
+
+**Monthly Cost**: $800-1200+ (Enterprise-Dedicated base cost)
+**Migration Effort**: High (requires project recreation)
+
+### Phase 5: Launch! (Zero Revenue)
+**Live Production System**:
+- Continue with Phase 4 infrastructure choice
+- Monitor costs carefully during zero-revenue period
+- **No scheduled downtime acceptable**
+
+### Phase 6: Operational (Revenue Generation)
+**Scale based on actual revenue**:
+1. ✅ **Elite Tier** - SSO/Identity when revenue supports it
+2. ✅ **DDoS Surge Protection** - $2,400 when financially feasible
+3. ✅ **Multi-AZ deployment** - If customer base justifies cost
+4. ✅ **Advanced WAF** - Fastly Next-Gen when needed
 
 ---
 
@@ -744,6 +979,34 @@ echo "Deployment successful. Manually update routes.yaml to switch traffic."
 echo "Current live environment: $CURRENT_LIVE"
 echo "New environment ready: $DEPLOY_TARGET"
 ```
+
+---
+
+## Monitoring & Update Resources
+
+### PostgreSQL 18 Availability Monitoring
+**Best URLs to poll for PostgreSQL 18 announcements:**
+- **Upsun Developer Center Posts**: https://devcenter.upsun.com/posts/
+  - Historical location for PostgreSQL version announcements
+  - Previously announced PostgreSQL 15, other major versions here
+- **Upsun Blog**: https://upsun.com/blog/
+  - Main platform updates and feature announcements
+- **Upsun Documentation**: https://docs.upsun.com/add-services/postgresql.html
+  - Service documentation updates when new versions available
+
+**Current Status**: PostgreSQL 18 released September 26, 2024 - no Platform.sh/Upsun announcement yet
+
+### Upsun ISO 27001 Certification Monitoring
+**Best URLs to poll for ISO 27001 announcements:**
+- **Upsun Trust Center**: https://upsun.com/trust-center/
+  - Current certifications: ISO 27011, PCI Level 1, HIPAA, SOC 2 Type 2, TX-RAMP
+  - Primary location for new certification announcements
+- **Upsun Security Documentation**: https://docs.upsun.com/security.html
+  - References Trust Center for current compliance status
+- **Upsun Blog**: https://upsun.com/blog/
+  - Major certification achievements typically announced here
+
+**Current Status**: ISO 27001 not listed among current certifications
 
 ---
 
