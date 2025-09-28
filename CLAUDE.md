@@ -253,3 +253,225 @@ Required for production FinTech systems:
 - **Style system leverage** - Use LucidChart constraints to create consistency
 - **Blueprint methodology** - Repeatable process for professional diagram creation
 - **Well-Architected validation** - Systematic compliance checking for FinTech requirements
+
+---
+
+# Infrastructure Planning & Vendor Evaluation Methodology
+
+*Patterns and insights learned from comprehensive Platform.sh evaluation and multi-application architecture design*
+
+## Infrastructure Planning Methodology
+
+### **Well-Architected Principles as Framework**
+1. **Start with AWS Well-Architected principles** as universal framework
+2. **Map each pillar to specific vendor capabilities** and limitations
+3. **Identify "batteries included" vs custom implementation** requirements
+4. **Create phased implementation roadmap** aligned with business development stages
+5. **Model costs from pre-revenue perspective** through operational scale
+6. **Research vendor-specific limitations early** (migration restrictions, tier locks)
+7. **Validate compliance requirements** against vendor certifications and capabilities
+
+### **Vendor Evaluation Process**
+1. **Service-by-service capability mapping** with AWS equivalents
+2. **Pricing structure analysis** including hidden costs and tier requirements
+3. **Multi-application architecture support** evaluation
+4. **Security isolation capabilities** assessment
+5. **Scaling limitations and requirements** identification
+6. **Migration and upgrade path** constraints
+7. **Future-proofing considerations** (version support, roadmap alignment)
+
+### **Documentation Standards for Infrastructure Planning**
+- **Comprehensive implementation guides** with practical code examples
+- **Service responsibility matrix** (Platform vs Shared vs Your Implementation)
+- **Phased cost modeling** with business stage alignment
+- **Configuration examples** for each service and integration
+- **Limitation documentation** with workaround strategies
+- **Polling locations** for vendor updates and announcements
+- **Architecture decision records** with rationale and alternatives
+
+## Multi-Application Architecture Patterns
+
+### **"Principle of Least Privilege" Implementation**
+**Core Philosophy**: Each service should see only its required data, secrets, cache, and services
+
+**Implementation Layers**:
+1. **Database Isolation**: Service-specific databases with endpoint-based access control
+2. **Secret Segregation**: Vault endpoints providing isolated cryptographic operations
+3. **Cache Separation**: Redis database numbers or separate cache services per application
+4. **Environment Isolation**: Application-specific environment variables and configuration
+5. **Service Access Control**: Relationship-based service access with explicit permissions
+
+### **Multi-Service Architecture Benefits**
+- **Security**: Complete isolation between customer-facing, partner-facing, and core services
+- **Scalability**: Independent scaling based on service-specific load patterns
+- **Maintainability**: Clear separation of concerns and development responsibilities
+- **Compliance**: Audit-friendly access controls and data segregation
+- **Cost Optimization**: Shared infrastructure with isolated application layers
+
+### **Technology Stack Considerations**
+- **Core Business Logic**: Ruby on Rails for comprehensive business rules and data modeling
+- **Customer API Layer**: Node.js/TypeScript for GraphQL and high-performance client interactions
+- **Partner Integration Layer**: Node.js/TypeScript for external API abstraction and security
+- **Session Management**: Redis-based stateless architecture enabling horizontal scaling
+- **Database Strategy**: PostgreSQL with service-specific databases for data isolation
+
+## Platform.sh Specific Insights
+
+### **"Golden Path" Services**
+**Excellent Native Support**:
+- **Multi-application architecture** via `.platform/applications.yaml`
+- **Secret segregation** through Vault endpoint-based access control
+- **Database isolation** using PostgreSQL endpoints and service-specific databases
+- **CI/CD integration** with Git-based workflows and preview environments
+- **Infrastructure as Code** through declarative YAML configuration
+
+**Requires Workarounds**:
+- **Redis database isolation** - Application-level database number selection
+- **Object storage** - External services required (DigitalOcean Spaces, AWS S3)
+- **Blue-green deployment** - Manual implementation using environment cloning
+
+### **Cost Architecture Insights**
+**Pricing Reality**:
+- **Phase 0**: $22/month minimum (€20) - proof of concept only
+- **Phase 1**: $50-80/month - realistic development with adequate resources
+- **Phase 2**: $100-150/month - production-tier with CDN and monitoring
+- **Phase 3**: $200-300/month - enhanced capabilities for real user testing
+- **Phase 4**: $400-500/month (Standard) or $800-1200/month (Enterprise-Dedicated)
+
+**Critical Cost Considerations**:
+- **Euro-based pricing** with global consistency (no US vs UK differences)
+- **Enterprise-Dedicated migration** requires new project creation (cannot upgrade existing)
+- **Multi-application scaling** approximately 1.5-2x single-service costs
+- **Advanced features** (monitoring, SSO, auto-scaling) locked behind expensive tiers
+
+### **Limitations and Workarounds**
+**Critical Limitations**:
+- **No S3-equivalent object storage** - external services required
+- **Enterprise-Dedicated migration impossible** - new project required
+- **Basic monitoring on standard tiers** - external tools needed for pre-revenue phase
+- **Redis endpoint isolation unsupported** - application-level database selection required
+
+**Effective Workarounds**:
+- **Static asset handling** through Fastly CDN integration
+- **Redis database isolation** via environment variables and connection strings
+- **External monitoring** with New Relic/Datadog free tiers during pre-revenue phase
+- **Object storage** with DigitalOcean Spaces ($5/month) for basic needs
+
+## Business-Aligned Development Phases
+
+### **6-Phase Development Model**
+1. **Phase 0**: Basic Infrastructure Setup ($22/month) - Minimum viable platform
+2. **Phase 1**: Dev Phase ($50-80/month) - Full development environment
+3. **Phase 2**: Sandbox Phase ($100-150/month) - Demo environment with fake data
+4. **Phase 3**: Alpha Testing Phase ($200-300/month) - Limited real users, real effects
+5. **Phase 4**: Pre Go-Live ($400-1200/month) - Production-equivalent infrastructure
+6. **Phase 5+**: Launch & Operational - Revenue-based scaling
+
+### **Downtime Tolerance by Phase**
+- **Phases 0-3**: Scheduled maintenance acceptable
+- **Phase 4**: Announced maintenance windows only
+- **Phase 5+**: No scheduled downtime acceptable
+
+### **Infrastructure Decision Points**
+**Phase 3 → 4 Critical Decision**:
+- **Standard Path**: Continue on Enhanced Standard tier (~$400-500/month)
+- **Enterprise Path**: Create new Enterprise-Dedicated project (~$800-1200/month)
+- **Migration Effort**: High for Enterprise-Dedicated (complete project recreation)
+- **Capabilities Trade-off**: Read replicas and auto-scaling vs cost and migration complexity
+
+## Architectural Preferences and Patterns
+
+### **Core Architecture Values**
+1. **"Principle of Least Privilege"** - Highest priority security consideration
+2. **Simple Configuration** - Prefer declarative YAML over complex custom code
+3. **Enterprise Security from Day One** - FinTech compliance requirements
+4. **Cost-Conscious Scaling** - Align infrastructure costs with business development
+5. **PostgreSQL Preference** - Specifically PostgreSQL, not MySQL/MariaDB alternatives
+6. **Complete Service Isolation** - Data, secrets, cache, and environment segregation
+
+### **Investigation and Decision-Making Patterns**
+**Research Methodology**:
+- **Comprehensive investigation** before architectural decisions
+- **Step-by-step topic exploration** with follow-up questions
+- **Understanding limitations upfront** rather than discovering them later
+- **Both technical excellence and business pragmatism** in evaluation criteria
+- **Detailed documentation** with practical implementation examples
+
+**Working Style Preferences**:
+- **Thorough option evaluation** with clear tradeoff analysis
+- **Methodical progression** through related technical topics
+- **Practical implementation focus** with real configuration examples
+- **Future-proofing considerations** (polling locations, upgrade paths)
+- **Cost modeling alignment** with business development phases
+
+### **Documentation Requirements**
+**Essential Documentation Elements**:
+- **Complete configuration examples** for each service and integration
+- **Service responsibility matrices** clearly defining what's provided vs implemented
+- **Cost breakdown** by development phase with realistic resource requirements
+- **Limitation documentation** with workaround strategies
+- **Polling locations** for vendor updates (PostgreSQL 18, ISO 27001, etc.)
+- **Architecture decision records** with rationale and alternative considerations
+
+**Code Example Standards**:
+- **Multiple language examples** (Node.js, Ruby, bash) where applicable
+- **Environment-specific configuration** showing dev/staging/production differences
+- **Security-focused implementation** demonstrating isolation and least privilege
+- **Practical deployment examples** with real file locations and relationship configurations
+
+## Key Session Insights
+
+### **Platform.sh Multi-Application Architecture**
+**Game-Changing Discovery**: Platform.sh's endpoint-based isolation model provides **enterprise-grade security architecture** through simple YAML configuration:
+- **Vault endpoints** for secret segregation
+- **PostgreSQL endpoints** for database isolation
+- **Application-specific environment variables** for configuration isolation
+- **Service relationship control** for access management
+
+**Cost-Effectiveness**: Complete "principle of least privilege" architecture achievable from **$22/month** foundation, scaling naturally with business growth.
+
+### **Redis Database Isolation Insight**
+**Limitation Discovery**: Platform.sh Redis doesn't support endpoint-based database isolation
+**Elegant Workaround**: Redis URI pattern with database numbers (`redis://host:port/dbnum`) provides equivalent isolation through application-level configuration
+**Implementation**: Environment variables + connection string modification = complete cache isolation
+
+### **Infrastructure Planning Evolution**
+**From**: Generic cloud architecture patterns
+**To**: Vendor-specific capability mapping with business-aligned phasing
+**Result**: Realistic implementation roadmap with accurate cost modeling and limitation awareness
+
+**Key Insight**: The combination of AWS Well-Architected principles + vendor-specific capabilities + business development phases + cost modeling creates a comprehensive infrastructure planning methodology that balances technical excellence with startup pragmatism.
+
+---
+
+# Context for Future Sessions
+
+## User Architecture Values & Preferences
+- **"Principle of least privilege"** is highest security priority
+- **PostgreSQL preference** (not MySQL/MariaDB)
+- **Simple configuration over complexity** (declarative YAML preferred)
+- **Complete service isolation** across data/secrets/cache/environment layers
+- **Business-aligned cost scaling** with development phases
+- **Enterprise security from day one** for FinTech compliance
+
+## Technology Stack Decisions
+- **Core Business Logic**: Ruby on Rails
+- **Customer API Layer**: Node.js/TypeScript with GraphQL
+- **Partner Integration Layer**: Node.js/TypeScript for external APIs
+- **Session Management**: Redis-based stateless architecture
+- **Database Strategy**: PostgreSQL with service-specific databases
+
+## Platform.sh Architecture Insights
+- **Multi-application support**: Excellent via `.platform/applications.yaml`
+- **Secret isolation**: Vault endpoint-based segregation works perfectly
+- **Database isolation**: PostgreSQL endpoints enable complete data separation
+- **Cache isolation**: Redis requires application-level database number selection
+- **Cost scaling**: $22 → $50-80 → $100-150 → $200-300 → $400-1200/month by phase
+- **Critical limitation**: Enterprise-Dedicated migration requires new project creation
+
+## Investigation & Working Style Patterns
+- **Comprehensive research** before architectural decisions
+- **Step-by-step exploration** with follow-up questions revealing deeper insights
+- **Practical implementation focus** with real configuration examples
+- **Both technical excellence and business pragmatism** in evaluation
+- **Detailed documentation** with code examples and polling locations for updates

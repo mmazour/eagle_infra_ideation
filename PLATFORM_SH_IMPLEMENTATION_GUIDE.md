@@ -508,7 +508,298 @@ core-rails:
 - **Zero custom security infrastructure** required
 - **Scales with business** from startup to enterprise without architectural changes
 
-**This multi-application architecture with secret segregation provides a production-ready, compliance-friendly foundation that grows with your FinTech business while maintaining security best practices from day one.**
+### Database Isolation - Complete Data Separation per Service
+
+**🎯 Perfect Complement to Secret Segregation**: Platform.sh PostgreSQL services support **endpoint-based database separation** using the same pattern as Vault endpoints, enabling complete data isolation between applications.
+
+#### How Application-Specific Databases Work:
+
+**1. Multiple Databases in Single Service** (in `.platform/services.yaml`):
+```yaml
+postgresql:
+  type: "postgresql:17"
+  disk: 2048
+  configuration:
+    databases:
+      - customer_db        # Customer API database
+      - waas_db           # WaaS API database
+      - core_db           # Core Rails database
+    endpoints:
+      customer_endpoint:
+        default_database: customer_db
+        privileges:
+          customer_db: admin    # Customer API can ONLY access customer_db
+      waas_endpoint:
+        default_database: waas_db
+        privileges:
+          waas_db: admin        # WaaS API can ONLY access waas_db
+      core_endpoint:
+        default_database: core_db
+        privileges:
+          core_db: admin        # Core Rails can ONLY access core_db
+```
+
+**2. Application-Specific Database Relationships** (in `.platform/applications.yaml`):
+```yaml
+customer-api:
+  type: nodejs:18
+  relationships:
+    database:
+      service: postgresql
+      endpoint: customer_endpoint    # Can ONLY access customer_db
+    vault:
+      service: vault-kms
+      endpoint: customer_secrets
+    cache: "redis:redis"
+
+waas-api:
+  type: nodejs:18
+  relationships:
+    database:
+      service: postgresql
+      endpoint: waas_endpoint        # Can ONLY access waas_db
+    vault:
+      service: vault-kms
+      endpoint: waas_secrets
+    # Note: No Redis cache access for WaaS API
+
+core-rails:
+  type: ruby:3.1
+  relationships:
+    database:
+      service: postgresql
+      endpoint: core_endpoint        # Can ONLY access core_db
+    vault:
+      service: vault-kms
+      endpoint: core_secrets
+    cache: "redis:redis"
+```
+
+### Complete "Principle of Least Privilege" Architecture
+
+**🔒 Perfect Service Isolation Across All Layers**:
+- **Customer API**: Only sees `customer_db` + `customer_secrets` + customer env vars + Redis
+- **WaaS API**: Only sees `waas_db` + `waas_secrets` + WaaS env vars (no cache access)
+- **Core Rails**: Only sees `core_db` + `core_secrets` + core env vars + Redis
+
+**💡 Zero Cross-Service Access**:
+- Customer API **cannot access** WaaS database or secrets
+- WaaS API **cannot access** Customer database, secrets, or cache
+- Core Rails **cannot access** either Customer or WaaS databases/secrets
+- Each service gets unique, auto-rotating database credentials
+
+**🛡️ Built-in Security Guarantees**:
+- **Database-level access control** with admin/read-write/read-only permissions
+- **Automatic credential rotation** per endpoint
+- **Audit trails** through Platform.sh logging
+- **No custom access control code** required
+
+### Cost-Effective Enterprise Security
+
+**💰 Single Service, Multiple Databases**:
+- **No additional service fees** - multiple databases within one PostgreSQL service
+- **Shared infrastructure costs** while maintaining complete isolation
+- **Automatic backup and monitoring** across all databases
+- **Single point of database management** with multi-tenant security
+
+**📊 Permission Level Options**:
+- **`admin`**: Full access including DDL (CREATE TABLE, DROP TABLE, etc.)
+- **`rw`**: Read-write (SELECT, INSERT, UPDATE, DELETE)
+- **`ro`**: Read-only (SELECT queries only)
+
+**⚙️ Alternative Configurations**:
+```yaml
+# Example: Read-only reporting access across databases
+reporting_endpoint:
+  default_database: core_db
+  privileges:
+    customer_db: ro      # Read-only access to customer data
+    waas_db: ro         # Read-only access to WaaS data
+    core_db: ro         # Read-only access to core data
+```
+
+### Implementation Benefits for FinTech
+
+**✅ Regulatory Compliance Ready**:
+- **Data segregation** meets financial services requirements
+- **Audit trails** built into Platform.sh infrastructure
+- **Access controls** documented in version-controlled YAML
+- **Principle of least privilege** enforced at infrastructure level
+
+**✅ Development Workflow Advantages**:
+- **Schema migrations** can be run independently per service
+- **Database testing** isolated between applications
+- **Data seeding** can be service-specific
+- **Performance tuning** can be database-specific
+
+**✅ Operational Excellence**:
+- **Single backup strategy** covers all databases
+- **Unified monitoring** across all databases
+- **Consistent connection management** through Platform.sh relationships
+- **Automatic scaling** applies to entire PostgreSQL service
+
+### Cache Isolation - Redis Database Number Segregation
+
+**🎨 Completing the Isolation Trifecta**: While Platform.sh Redis doesn't support endpoint-based configuration like PostgreSQL and Vault, we can achieve **complete cache isolation** using Redis's built-in multi-database feature with application-level database selection.
+
+#### How Redis Database Isolation Works:
+
+**🚫 Platform.sh Redis Limitation**:
+- Unlike PostgreSQL, Redis services **do not support endpoint-based database configuration**
+- All applications share the same Redis connection by default
+- No native database number assignment in service configuration
+
+**✅ Solution: Application-Level Database Selection**:
+
+**1. Single Redis Service Configuration** (in `.platform/services.yaml`):
+```yaml
+redis:
+  type: redis:8.0
+  configuration:
+    maxmemory_policy: allkeys-lru
+```
+
+**2. Application-Specific Database Assignment** (in `.platform/applications.yaml`):
+```yaml
+customer-api:
+  type: nodejs:18
+  variables:
+    env:
+      REDIS_DATABASE: '0'    # Customer API uses Redis DB 0
+  relationships:
+    database:
+      service: postgresql
+      endpoint: customer_endpoint
+    cache: "redis:redis"      # Shared Redis service
+    vault:
+      service: vault-kms
+      endpoint: customer_secrets
+
+waas-api:
+  type: nodejs:18
+  variables:
+    env:
+      REDIS_DATABASE: '1'    # WaaS API uses Redis DB 1
+  relationships:
+    database:
+      service: postgresql
+      endpoint: waas_endpoint
+    cache: "redis:redis"      # Same Redis service, different database
+    vault:
+      service: vault-kms
+      endpoint: waas_secrets
+
+core-rails:
+  type: ruby:3.1
+  variables:
+    env:
+      REDIS_DATABASE: '2'    # Core Rails uses Redis DB 2
+  relationships:
+    database:
+      service: postgresql
+      endpoint: core_endpoint
+    cache: "redis:redis"      # Same Redis service, different database
+    vault:
+      service: vault-kms
+      endpoint: core_secrets
+```
+
+**3. Application Code Implementation**:
+
+**Node.js (Customer API & WaaS API)**:
+```javascript
+const platformsh = require('platformsh-config');
+const redis = require('redis');
+const config = platformsh.config();
+
+const credentials = config.service('redis');
+const databaseNumber = process.env.REDIS_DATABASE || 0;
+
+// Uses Redis URI pattern: redis://host:port/dbnum
+const client = redis.createClient({
+    url: `redis://${credentials.host}:${credentials.port}/${databaseNumber}`
+});
+
+// Customer API connects to Redis DB 0
+// WaaS API connects to Redis DB 1
+```
+
+**Ruby on Rails (Core API)**:
+```ruby
+redis_config = Platform.sh::Config.new.service('redis')
+database_number = ENV['REDIS_DATABASE'] || 0
+
+# Configure Redis connection with specific database
+Redis.new(
+  host: redis_config['host'],
+  port: redis_config['port'],
+  db: database_number.to_i
+)
+
+# Core Rails connects to Redis DB 2
+```
+
+### Perfect Cache Isolation Architecture
+
+**🔒 Complete Redis Database Separation**:
+- **Customer API (DB 0)**: Session data, GraphQL query cache, rate limiting
+- **WaaS API (DB 1)**: Partner API state, webhook processing cache, external service responses
+- **Core Rails (DB 2)**: Application cache, background job queues, Rails session store
+
+**💰 Cost-Effective Implementation**:
+- **Single Redis service**: ~$0 additional cost vs multiple Redis services (~$5-15/month each)
+- **Shared memory allocation**: Redis efficiently manages multiple databases within single instance
+- **Up to 64 databases available**: Redis supports databases 0-63 for future expansion
+
+**🔧 Technical Benefits**:
+- **Complete data isolation**: Redis DB 0 cannot see DB 1 data (and vice versa)
+- **Independent cache policies**: Each database can have different eviction patterns
+- **Separate key namespaces**: No key collision concerns between services
+- **Easy debugging**: Clear database assignment for troubleshooting
+
+### Implementation Best Practices
+
+**📝 Database Assignment Documentation**:
+```yaml
+# Document your Redis database assignments
+# Database 0: Customer API (sessions, GraphQL cache)
+# Database 1: WaaS API (partner state, webhook cache)
+# Database 2: Core Rails (app cache, background jobs)
+# Database 3: Available for reporting/analytics
+# Database 4-63: Reserved for future services
+```
+
+**⚡ Performance Considerations**:
+- **Memory sharing**: All databases share Redis instance memory
+- **Connection efficiency**: Single Redis service reduces connection overhead
+- **Monitoring**: Use Redis INFO command to monitor per-database usage
+
+**🛡️ Security Notes**:
+- **Application-level isolation**: Each app only connects to its assigned database
+- **No cross-database access**: Redis database selection is per-connection
+- **Environment variable control**: Database assignments managed through Platform.sh variables
+
+### Alternative: Multiple Redis Services (Higher Cost)
+
+If absolute Redis service isolation is required:
+```yaml
+# .platform/services.yaml - Multiple Redis services
+customer_redis:
+  type: redis:8.0
+
+waas_redis:
+  type: redis:8.0
+
+core_redis:
+  type: redis:8.0
+```
+
+**Cost Impact**: ~$15-45/month additional vs single service approach
+**Use Case**: When services require completely separate Redis configurations or memory allocations
+
+**This complete architecture - with PostgreSQL database isolation, Vault secret segregation, and Redis cache isolation - provides enterprise-grade security architecture that scales from $22/month to full production without requiring custom security implementations or complex access control systems.**
+
+**This multi-application architecture with complete data, secret, and cache isolation provides a production-ready, compliance-friendly foundation that grows with your FinTech business while maintaining security best practices from day one.**
 
 ---
 
