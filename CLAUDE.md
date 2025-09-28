@@ -529,3 +529,38 @@ Required for production FinTech systems:
 - **Cost-tier vendor evaluation** - always research budget-friendly alternatives to enterprise services
 - **Platform limitation assessment** - understand what's NOT provided as early as possible
 - **Application-level control preference** - sometimes custom implementation provides better compliance than platform features
+
+---
+
+# Git Workflow & Development Standards
+
+## Mandatory Git Practices
+
+### **Merge Strategy**
+- **NO SQUASH MERGES** - Always retain full git history
+- **Always create merge commits** - Maintain coherent project timeline
+- **Preserve commit granularity** - Individual commits tell the development story
+
+### **Branch Management**
+- **Never merge `main` into feature branch** - This pollutes history
+- **Always rebase feature branch atop `main`** before merging
+- **Feature branch must rebase cleanly** - Inability to rebase indicates deeper problems
+- **Fix conflicts during rebase** - Never merge with unresolved integration issues
+
+### **Development Standards**
+- **Clean git usage is a core competency** - Assess developers on git proficiency
+- **Coherent history is mandatory** - Future developers must understand project evolution
+- **Rebase failure is a blocking issue** - Must be resolved before proceeding
+
+### **Workflow Pattern**
+```bash
+# Correct feature branch workflow:
+git checkout main
+git pull origin main
+git checkout feature-branch
+git rebase main                    # Must succeed cleanly
+git push origin feature-branch
+# Create PR/MR with merge commit (no squash)
+```
+
+**Key Principle**: Git history reflects development discipline and team coordination. Clean rebasing demonstrates proper branch hygiene and conflict resolution skills.
